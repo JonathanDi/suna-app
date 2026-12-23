@@ -1,0 +1,68 @@
+// Convierte las respuestas de texto del servidor de Coros en datos. Separado de la red para poder probarlo.
+import { desdeCoros, nombreBonito } from '../js/deportes.js';
+
+const texto = (s) => { try { const j = JSON.parse(s); return typeof j === 'string' ? j : s; } catch { return s; } };
+export const segundos = (s) => { const p = s.split(':').map(Number); return p.reduce((a, b) => a * 60 + b, 0); };
+const num = (t, re) => { const m = t.match(re); return m ? Number(m[1].replace(',', '')) : null; };
+
+/** Lista de querySportRecords → resúmenes básicos. */
+export function leerLista(crudo) {
+  const t = texto(crudo);
+  return t.split(/\n(?=\d+\. )/).slice(1).map((b) => {
+    const id = b.match(/LabelId: (\d+) \| SportType: (\d+)/);
+    const ini = num(b, /startTimestamp=(\d+)/);
+    if (!id || !ini) return null;
+    const dep = desdeCoros(id[2]);
+    const dist = b.match(/Distance: ([\d.,]+) (km|m)\b/);
+    const coor = b.match(/Start Coordinates: ([-\d.]+), ([-\d.]+)/);
+    const original = b.match(/Location: (.*)/)?.[1]?.trim() || '';
+    const a = {
+      id: id[1], fuente: 'coros', tipoCoros: Number(id[2]), deporte: dep, nombre: nombreBonito(original, dep), inicio: ini, tz: -300,
+      duracion: segundos(b.match(/Duration: ([\d:]+)/)?.[1] || '0'), total: (num(b, /endTimestamp=(\d+)/) || ini) - ini,
+      distancia: dist ? Math.round(Number(dist[1].replace(',', '')) * (dist[2] === 'km' ? 1000 : 1)) : null,
+      fcMedia: num(b, /Avg HR: (\d+)/), kcal: num(b, /Calories: ([\d,]+)/), punto: coor ? [Number(coor[1]), Number(coor[2])] : null,
+    };
+    const rt = b.match(/Average Pace: ([\d:]+)/)?.[1];
+    if (rt && a.distancia && (dep === 'piscina' || dep === 'aguas')) a.activo = Math.round((segundos(rt) * a.distancia) / 100); // Coros da el ritmo sin descansos
+    for (const k of Object.keys(a)) if (a[k] == null) delete a[k];
+    return a;
+  }).filter(Boolean);
+}
+
+/** queryActivitySummary → carga, efecto de entrenamiento y otros datos que el FIT no trae. */
+export function leerResumen(crudo) {
+  const t = texto(crudo);
+  const o = {
+    carga: num(t, /Training Load: ([\d,]+)/), te: num(t, /Aerobic TE: ([\d.]+)/), teAnaerobico: num(t, /Anaerobic TE: ([\d.]+)/),
+    fcMedia: num(t, /Average Heart Rate: (\d+)/), pot: num(t, /Average Power: (\d+)/), enfoque: t.match(/Training Focus: (.+)/)?.[1]?.trim(),
+  };
+  // "Anaerobic TE" contiene "aerobic TE" solo en minúscula: el patrón con mayúscula no se confunde.
+  o.enfoque = { Base: 'Base', Tempo: 'Tempo', Threshold: 'Umbral', 'VO2 Max': 'VO₂ máx', Anaerobic: 'Anaeróbico', Recovery: 'Recuperación', Easy: 'Suave' }[o.enfoque] || o.enfoque;
+  for (const k of Object.keys(o)) if (o[k] == null) delete o[k];
+  return o;
+}
+
+/** queryHeartRateTimeSeries (un día) → Map(segundo Unix del minuto → pulso). */
+export function leerPulso(crudo) {
+  const t = texto(crudo); const out = new Map();
+  let fecha = null; let desfase = -300;
+  for (const linea of t.split('\n')) {
+    const cab = linea.match(/(\d{4}-\d{2}-\d{2}).*?UTC([+-]\d{2}):?(\d{2})/);
+    if (cab) { fecha = cab[1]; desfase = Number(cab[2]) * 60 + Math.sign(Number(cab[2]) || 1) * Number(cab[3]); continue; }
+    const f = linea.match(/^(\d{2}):00 (.*)$/);
+    if (!f || !fecha) continue;
+    const base = Date.parse(`${fecha}T${f[1]}:00:00Z`) / 1000 - desfase * 60;
+    f[2].trim().split(/\s+/).forEach((x, i) => {
+      if (x === '-') return;
+      const v = x.split('/').map((y) => Number(y.split('+')[0])).filter((y) => y > 0);
+      if (v.length) out.set(base + i * 60, Math.round(v.reduce((a, b) => a + b, 0) / v.length));
+    });
+  }
+  return out;
+}
+
+/** Une lo que dice la lista, el FIT y el resumen de Coros. El FIT manda en medidas; la lista, en nombre e identidad. */
+export function unir(basico, fit, extra) {
+  const { inicio, ...r } = fit;
+  return { ...basico, ...r, deporte: basico.deporte, tipoCoros: basico.tipoCoros, inicio: basico.inicio, fcMedia: extra.fcMedia ?? basico.fcMedia ?? r.fcMedia, ...extra, detalle: 1 };
+}

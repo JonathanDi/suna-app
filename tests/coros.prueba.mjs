@@ -1,0 +1,43 @@
+// Prueba de extremo a extremo de sync/coros.mjs contra un Coros y un git simulados. Necesita un .fit de muestra:
+//   node tests/coros.prueba.mjs ruta/a/una.fit
+import assert from 'node:assert/strict'; import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import { leerFit } from '../js/fit.js';
+const FIT = fs.readFileSync(process.argv[2]); const ini = leerFit(FIT).sesion[0].inicio; const aqui = path.dirname(fileURLToPath(import.meta.url));
+const S = { refresh: 'r1', polls: 0, usos: [], limite: false, revocado: false, n: 3 };
+const lista = () => `Sport Records — x (${S.n} records)\n===\n${Array.from({ length: S.n }, (_, i) => `\n${i + 1}. Outdoor Run — 2026-12-13\n   Location: Bogotá Run\n   Time Window: startTimestamp=${ini - i * 86400} | endTimestamp=${ini + 2000 - i * 86400}\n   Duration: 30:00 | Distance: 5.00 km\n   Average Pace: 6:00 /km | Avg HR: 150 bpm | Calories: 400 kcal\n   LabelId: ${100 + i} | SportType: 100\n`).join('')}`;
+const srv = http.createServer(async (q, r) => {
+  let b = ''; for await (const x of q) b += x; const j = (o, c = 200, h = {}) => { r.writeHead(c, { 'content-type': 'application/json', ...h }); r.end(JSON.stringify(o)); };
+  const f = new URLSearchParams(b);
+  if (q.url === '/connect/register') return j({ client_id: 'cli' }, 201);
+  if (q.url === '/oauth2/device_authorization') return j({ device_code: 'd', user_code: 'ABCD', verification_uri_complete: 'https://mcpus.coros.com/activar?c=ABCD', expires_in: 60, interval: 0.1 });
+  if (q.url === '/oauth2/token') {
+    if (f.get('grant_type').includes('device')) return ++S.polls < 3 ? j({ error: 'authorization_pending' }, 400) : j({ access_token: 'a', refresh_token: S.refresh });
+    if (S.revocado || f.get('refresh_token') !== S.refresh) return j({ error: 'invalid_grant' }, 400);
+    S.refresh += 'x'; return j({ access_token: 'a', refresh_token: S.refresh });
+  }
+  if (q.url.endsWith('.fit')) { r.writeHead(200); return r.end(FIT); }
+  const m = JSON.parse(b); if (q.headers.authorization !== 'Bearer a') return j({}, 401);
+  if (m.method === 'initialize') return j({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-06-18' } }, 200, { 'mcp-session-id': 's1' });
+  if (!m.id) { r.writeHead(202); return r.end(); }
+  assert.equal(q.headers['mcp-session-id'], 's1'); const { name, arguments: a } = m.params; S.usos.push(name);
+  const t = { querySportRecords: lista, queryActivityFitFileDownloadUrls: () => `1. x.fit\n   http://127.0.0.1:${srv.address().port}/x.fit`.replace('http:', 'https:'), queryHeartRateTimeSeries: () => `Heart rate 2026-12-13 (UTC-05:00)\n10:00 ${Array(60).fill(151).join(' ')}`, queryActivitySummary: () => 'Training Load: 80\nAerobic TE: 2.5' }[name](a);
+  const lim = S.limite && name === 'queryActivityFitFileDownloadUrls';
+  r.writeHead(200, { 'content-type': 'text/event-stream' }); r.end(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { isError: lim, content: [{ type: 'text', text: lim ? 'daily FIT limit exceeded' : JSON.stringify(t) }] } })}\n\n`);
+}).listen(0, '127.0.0.1');
+await new Promise((ok) => { srv.on('listening', ok); });
+const T = fs.mkdtempSync(path.join(os.tmpdir(), 'suna-')); const g = (d, ...a) => execFileSync('git', a, { cwd: d, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+g(T, 'init', '-q', '--bare', '-b', 'main', 'r.git'); g(T, 'clone', '-q', 'r.git', 'd'); const D = path.join(T, 'd'); for (const [k, v] of [['user.name', 'p'], ['user.email', 'p@p.test'], ['core.autocrlf', 'false']]) g(D, 'config', k, v);
+fs.writeFileSync(path.join(D, 'LEEME.md'), 'x'); g(D, 'checkout', '-q', '-B', 'main'); g(D, 'add', '.'); g(D, 'commit', '-qm', 'i'); g(D, 'push', '-qu', 'origin', 'main');
+const correr = (orden, env = {}) => new Promise((ok) => { const p = spawn(process.execPath, ['--import', `data:text/javascript,const f=globalThis.fetch;globalThis.fetch=(u,o)=>f(String(u).replace('https://127.0.0.1','http://127.0.0.1'),o)`, path.join(aqui, '../sync/coros.mjs'), orden], { env: { ...process.env, COROS_URL: `http://127.0.0.1:${srv.address().port}`, DATOS: D, SUNA_CLAVE: 'k'.repeat(40), ...env } }); let s = ''; p.stdout.on('data', (x) => { s += x; }); p.stderr.on('data', (x) => { s += x; }); p.on('close', (c) => ok({ c, s })); });
+const J = (n) => JSON.parse(g(D, 'show', `origin/main:${n}`));
+try {
+  let r = await correr('sincronizar'); assert.equal(r.c, 0, r.s); assert.match(r.s, /aún no está conectado/); console.log('ok    sin conectar no falla');
+  r = await correr('conectar', { FIT_POR_CORRIDA: '2' }); assert.equal(r.c, 0, r.s); let a = J('actividades.json').items; assert.equal(a.length, 3); assert.equal(a.filter((x) => x.detalle).length, 2); assert.equal(a[0].carga, 80); assert.equal(J('estado.json').faltan, 1); assert.equal(J('estado.json').enlace, undefined);
+  assert.ok(J(`series/${a[0].id}.json`).fc.some((x) => x === 151)); assert.match(g(D, 'log', '--format=%s', 'origin/main'), /esperando autorizacion/); console.log('ok    conecta por enlace, guarda y respeta el tope');
+  assert.ok(!g(D, 'show', 'origin/main:coros-credencial.enc').includes('r1')); console.log('ok    credencial cifrada');
+  S.n = 4; const otro = path.join(T, 'e'); g(T, 'clone', '-q', 'r.git', 'e'); g(otro, 'config', 'user.name', 'q'); g(otro, 'config', 'user.email', 'q@q.test'); fs.writeFileSync(path.join(otro, 'cuaderno.json'), '{}'); g(otro, 'add', '.'); g(otro, 'commit', '-qm', 'cuaderno'); g(otro, 'push', '-q');
+  r = await correr('sincronizar'); assert.equal(r.c, 0, r.s); a = J('actividades.json').items; assert.equal(a.length, 4); assert.ok(a.every((x) => x.detalle)); J('cuaderno.json'); console.log('ok    trae lo nuevo, rota la credencial y convive con cambios de la app');
+  r = await correr('sincronizar'); assert.equal(r.c, 0, r.s); assert.equal(J('actividades.json').items.length, 4); console.log('ok    repetir no duplica');
+  S.n = 6; S.limite = true; r = await correr('sincronizar'); assert.equal(r.c, 0, r.s); assert.equal(J('estado.json').faltan, 2); assert.ok(J('actividades.json').items.every((x) => !x.intentos)); console.log('ok    límite diario: queda pendiente sin perder intentos');
+  S.revocado = true; r = await correr('sincronizar'); assert.equal(r.c, 1); assert.equal(J('estado.json').conexion, 'desconectada'); assert.equal(J('actividades.json').items.length, 6); console.log('ok    acceso revocado: avisa y conserva los datos');
+} finally { srv.close(); fs.rmSync(T, { recursive: true, force: true }); }

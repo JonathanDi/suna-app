@@ -1,0 +1,38 @@
+# Va en el repositorio PRIVADO de datos: .github/workflows/suna-coros.yml
+# Necesita un secreto del repositorio: SUNA_CLAVE (32+ caracteres al azar; cifra la credencial de Coros).
+# Costo: ~1 minuto por corrida. 6 al día = ~180 de los 2.000 minutos gratis al mes.
+name: suna-coros
+on:
+  schedule:
+    - cron: '7 12,14,16,18,22,2 * * *'   # 7, 9 y 11 a. m., 1, 5 y 9 p. m. en Colombia
+  workflow_dispatch:
+    inputs:
+      orden:
+        description: sincronizar o conectar
+        type: choice
+        options: [sincronizar, conectar]
+        default: sincronizar
+permissions:
+  contents: write
+concurrency:
+  group: suna-coros
+  cancel-in-progress: false
+jobs:
+  coros:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: datos }
+      - uses: actions/checkout@v4
+        with: { repository: JonathanDi/suna-app, ref: main, path: app }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          git -C datos config user.name suna-coros
+          git -C datos config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          node app/sync/coros.mjs "$ORDEN"
+        env:
+          ORDEN: ${{ inputs.orden || 'sincronizar' }}
+          DATOS: datos
+          SUNA_CLAVE: ${{ secrets.SUNA_CLAVE }}

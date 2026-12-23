@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' blob: https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Suna</title>
+  <meta name="description" content="Registro personal de entrenamientos.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#eef0ed" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121614" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Suna">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <a class="salto" href="#vista">Saltar al contenido</a>
+  <header class="barra"><a class="marca" href="#/"><i></i>suna</a><button id="estado" type="button"><i></i><span></span></button></header>
+  <nav aria-label="Secciones">
+    <a href="#/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1Z"/></svg><span>Inicio</span></a>
+    <a href="#/actividades"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Actividades</span></a>
+    <a href="#/registro"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>Registro</span></a>
+    <a href="#/progreso"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 9 12l4 4 7-10M15 6h5v5"/></svg><span>Progreso</span></a>
+    <a href="#/mas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span>Más</span></a>
+  </nav>
+  <main id="vista" tabindex="-1"></main>
+  <button id="nuevo" type="button" aria-label="Agregar actividad manual"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <div id="avisos" role="status" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
