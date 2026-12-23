@@ -46,18 +46,29 @@ export const icono = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="tr
 export const iconoDep = (d) => `<span class="dep g-${deporte(d).grupo}" title="${deporte(d).nombre}">${icono(deporte(d).grupo)}</span>`;
 
 export function aviso(texto, error = false) {
-  const el = nodo(`<div class="aviso${error ? ' mal' : ''}">${esc(texto)}</div>`);
-  document.getElementById('avisos').append(el); setTimeout(() => el.remove(), error ? 7000 : 3500);
+  const el = nodo(`<div class="aviso${error ? ' mal' : ''}"${error ? ' role="alert"' : ''}>${esc(texto)}</div>`);
+  // Un <dialog> abierto tapa todo lo de afuera: el aviso va dentro del último que se abrió
+  ([...document.querySelectorAll('dialog[open] > .avisos')].at(-1) || document.getElementById('avisos')).append(el);
+  setTimeout(() => el.remove(), error ? 7000 : 3500);
 }
 
-/** Hoja modal. Devuelve {el, cerrar}. */
+/** Hoja modal. Devuelve {el, cerrar}. Si hay algo escrito, tocar afuera, Esc o la X preguntan antes de descartar. */
 export function hoja(titulo, cuerpo, { ancha = false, alCerrar } = {}) {
-  const d = nodo(`<dialog class="hoja${ancha ? ' ancha' : ''}" aria-label="${esc(titulo)}"><header><h2>${esc(titulo)}</h2><button type="button" class="redondo" data-cerrar aria-label="Cerrar">${icono('cerrar')}</button></header><div class="hoja-cuerpo"></div></dialog>`);
+  const d = nodo(`<dialog class="hoja${ancha ? ' ancha' : ''}" aria-label="${esc(titulo)}"><header><h2>${esc(titulo)}</h2><button type="button" class="redondo" data-cerrar aria-label="Cerrar">${icono('cerrar')}</button></header><div class="hoja-cuerpo"></div><div class="avisos" aria-live="polite"></div></dialog>`);
   const c = d.querySelector('.hoja-cuerpo'); if (typeof cuerpo === 'string') c.innerHTML = cuerpo; else c.append(cuerpo);
+  const origen = document.activeElement; let sucio = false;
   document.body.append(d); d.showModal();
   const cerrar = () => d.close();
-  d.addEventListener('close', () => { d.remove(); alCerrar?.(); });
-  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-cerrar]')) cerrar(); });
+  const intentar = () => {
+    if (!sucio) { cerrar(); return; }
+    if (d.querySelector('.descartar')) return;
+    const p = nodo('<div class="descartar" role="alert"><b>¿Descartar los cambios?</b><button type="button" class="btn sec" data-no>Seguir editando</button><button type="button" class="btn peligro" data-si>Descartar</button></div>');
+    d.append(p); p.querySelector('[data-no]').onclick = () => p.remove(); p.querySelector('[data-si]').onclick = cerrar; p.querySelector('[data-no]').focus();
+  };
+  c.addEventListener('input', (e) => { if (e.target.closest('.form')) sucio = true; });
+  d.addEventListener('cancel', (e) => { if (e.target !== d) return; e.preventDefault(); intentar(); });
+  d.addEventListener('close', () => { document.getElementById('avisos').append(...d.querySelectorAll('.aviso')); d.remove(); if (origen?.isConnected) origen.focus({ preventScroll: true }); alCerrar?.(); });
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-cerrar]')) intentar(); });
   return { el: d, cerrar };
 }
 export function confirmar(titulo, texto, boton) {
@@ -69,4 +80,4 @@ export function confirmar(titulo, texto, boton) {
 }
 export const datosForm = (f) => Object.fromEntries(new FormData(f));
 export const segmento = (nombre, opciones, valor) => `<div class="seg" role="group" data-seg="${nombre}">${Object.entries(opciones).map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${k === valor}">${esc(v)}</button>`).join('')}</div>`;
-export const alSegmento = (raiz, fn) => raiz.addEventListener('click', (e) => { const b = e.target.closest('[data-seg] button'); if (b) fn(b.parentElement.dataset.seg, b.dataset.v); });
+export const alSegmento = (raiz, fn) => raiz.addEventListener('click', (e) => { const b = e.target.closest('[data-seg] button'); if (!b) return; const { seg } = b.parentElement.dataset; const { v } = b.dataset; fn(seg, v); if (!b.isConnected) raiz.querySelector(`[data-seg="${seg}"] [data-v="${v}"]`)?.focus({ preventScroll: true }); });

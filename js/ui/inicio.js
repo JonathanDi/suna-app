@@ -8,9 +8,9 @@ import { tiraLargos } from './graficas.js';
 
 export function panelRacha(acts) {
   const r = racha(acts); const hoy = hoyDia(); const l = lunesDe(hoy); const con = new Set(acts.map(diaDe));
-  const dias = 'LMXJVSD'.split('').map((d, i) => `<li class="${con.has(l + i) ? 'si' : ''}${l + i === hoy ? ' hoy' : ''}"><i></i><span>${d}</span></li>`).join('');
+  const dias = 'LMXJVSD'.split('').map((d, i) => `<li class="${con.has(l + i) ? 'si' : ''}${l + i === hoy ? ' hoy' : ''}"><i></i><span aria-hidden="true">${d}</span><span class="oculto">${['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][i]}: ${con.has(l + i) ? 'entrenaste' : l + i > hoy ? 'por venir' : 'sin actividad'}</span></li>`).join('');
   const pie = r.estaSemana ? 'Semana asegurada.' : r.semanas ? `Entrena ${r.diasRestantes ? `antes del domingo (${r.diasRestantes + 1} días)` : 'hoy'} para no perderla.` : 'Una actividad esta semana la inicia.';
-  return `<section class="racha"><div class="racha-n"><b>${r.semanas}</b><span>${r.semanas === 1 ? 'semana' : 'semanas'}<br>de racha</span></div><ul class="via" aria-label="Días entrenados esta semana">${dias}</ul><p>${pie}${r.inicio ? ` ${r.actividades} actividades desde el ${fDia(r.inicio)}.` : ''}${r.mejor > r.semanas ? ` Tu mejor racha: ${r.mejor}.` : ''}</p></section>`;
+  return `<section class="racha"><div class="racha-n"><b>${r.semanas}</b><span>${r.semanas === 1 ? 'semana' : 'semanas'}<br>de racha</span></div><ul class="via" aria-label="Días entrenados esta semana">${dias}</ul><p>${pie}${r.inicio ? ` ${r.actividades} actividades desde el ${fDia(r.inicio)}.` : ''}${r.inicio != null && r.inicio === lunesDe(Math.min(...con)) ? ' Tus datos empiezan ahí: puede ser más larga.' : ''}${r.mejor > r.semanas ? ` Tu mejor racha: ${r.mejor}.` : ''}</p></section>`;
 }
 
 export function datosClave(a) {
@@ -42,6 +42,12 @@ export function tiraObjetivo(o, acts) {
   return `<div class="objetivo g-${g}"><div><b>${nombre}</b><span>${valorMetrica(v.valor, o.metrica, g)} de ${valorMetrica(v.meta, o.metrica, g)} ${per}</span></div><div class="medidor" role="progressbar" aria-valuenow="${Math.round(v.fraccion * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.min(100, v.fraccion * 100)}%"></i><u style="left:${Math.min(100, (v.esperado / v.meta) * 100)}%" title="Donde deberías ir hoy"></u></div><small>${falta <= 0 ? 'Cumplido' : `Faltan ${valorMetrica(falta, o.metrica, g)}${v.dias ? ` en ${v.dias} días` : ', hoy es el último día'}`}</small></div>`;
 }
 
+/** Compara con el promedio de las 4 semanas previas contando solo hasta este mismo día de la semana. */
+function ritmoSemanal(acts) {
+  const hoy = hoyDia(); const l = lunesDe(hoy); const previas = acts.filter((a) => { const d = diaDe(a); return d >= l - 28 && d < l && d - lunesDe(d) <= hoy - l; });
+  return previas.length ? `<p class="tenue">A esta altura de la semana sueles llevar ${dur(sumar(previas, 'tiempo') / 4, true)}.</p>` : '';
+}
+
 export function inicio(cont) {
   const acts = D.actividades(); let limite = 12;
   const l = lunesDe(hoyDia()); const sem = acts.filter((a) => diaDe(a) >= l);
@@ -50,8 +56,8 @@ export function inicio(cont) {
   }
   const obj = D.objetivos();
   cont.innerHTML = `<h1 class="oculto">Inicio</h1><div class="dos"><div class="lado">${panelRacha(acts)}
-    <section class="bloque"><h2>Esta semana</h2><dl class="claves">${[['Actividades', sem.length], ['Tiempo', dur(sumar(sem, 'tiempo'), true)], ['Carga', n(sumar(sem, 'carga'))]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>
-    <section class="bloque"><div class="cab"><h2>Objetivos</h2><a href="#/objetivos">${obj.length ? 'Editar' : 'Crear uno'}</a></div>${obj.map((o) => tiraObjetivo(o, acts)).join('') || '<p class="tenue">Ponte una meta semanal, mensual o anual y mira aquí cómo vas.</p>'}</section></div>
+    <section class="bloque"><h2>Esta semana</h2><dl class="claves">${[['Actividades', sem.length], ['Tiempo', dur(sumar(sem, 'tiempo'), true)], ['Carga', n(sumar(sem, 'carga'))]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${ritmoSemanal(acts)}</section>
+    <section class="bloque"><div class="cab"><h2>Objetivos</h2><a href="#/objetivos">${obj.length ? 'Editar' : 'Crear uno'}</a></div>${obj.map((o) => tiraObjetivo(o, acts)).join('') || ''}</section></div>
     <div class="muro"></div></div>`;
   const muro = cont.querySelector('.muro');
   const pintar = () => { muro.innerHTML = acts.slice(0, limite).map((a) => tarjeta(a, acts)).join('') + (acts.length > limite ? '<button class="btn sec ancho" data-mas>Ver más</button>' : ''); cargarFotos(muro); muro.querySelector('[data-mas]')?.addEventListener('click', () => { limite += 12; pintar(); }); };

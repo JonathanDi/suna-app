@@ -16,10 +16,10 @@ export function crearRepo(repo, token) {
     }
     if (r.ok) return crudo ? r : r.status === 204 ? null : r.json();
     if (r.status === 404 && nulo404) return null;
-    if (r.status === 401) throw new Error('El token no es válido o venció. Crea otro en GitHub y pégalo en Ajustes.');
+    if (r.status === 401) throw new Error('La clave de GitHub no es válida o venció. Crea otra y pégala en Ajustes.');
     if (r.status === 429 || r.headers.get('x-ratelimit-remaining') === '0') throw new Error('GitHub limitó las peticiones. Intenta en unos minutos.');
     if (r.status === 409 || r.status === 422) throw new Conflicto('Otro dispositivo guardó al mismo tiempo.');
-    if (r.status === 403 || r.status === 404) throw new Error('El token no tiene permiso para esto. Revisa el repositorio y los permisos Contents y Actions.');
+    if (r.status === 403 || r.status === 404) throw new Error('No encuentro ese repositorio o la clave no tiene acceso. Revisa el nombre y los permisos Contents y Actions.');
     throw new Error(`GitHub respondió con un error (${r.status}).`);
   }
   const ruta = (p) => `/contents/${p.split('/').map(encodeURIComponent).join('/')}`;

@@ -7,8 +7,8 @@ import { progreso } from './ui/progreso.js';
 import { mas, objetivos, equipo, mapa, importar, ajustes } from './ui/mas.js';
 
 const RUTAS = { '': inicio, actividades: lista, registro, dia, actividad: detalle, progreso, mas, objetivos, equipo, mapa, importar, ajustes };
-const PADRE = { actividad: 'actividades', dia: 'registro', objetivos: 'mas', equipo: 'mas', mapa: 'mas', importar: 'mas', ajustes: 'mas' };
-const vista = document.getElementById('vista'); let actual = null; const alturas = new Map();
+const PADRE = { actividades: 'historial', registro: 'historial', actividad: 'historial', dia: 'historial', objetivos: 'mas', equipo: 'mas', mapa: 'mas', importar: 'mas', ajustes: 'mas' };
+const vista = document.getElementById('vista'); let actual = null; let navegado = false; const alturas = new Map();
 
 function pintar(conservar = false) {
   const [, r = '', arg] = location.hash.split('/'); const fn = RUTAS[r] || inicio; const clave = location.hash || '#/';
@@ -16,8 +16,13 @@ function pintar(conservar = false) {
   const cont = document.createElement('div'); cont.className = `pag p-${r || 'inicio'}`;
   const y = conservar ? scrollY : actual === clave ? scrollY : alturas.get(clave) && r !== 'actividad' ? alturas.get(clave) : 0; actual = clave;
   vista.replaceChildren(cont);
+  if (!conservar) for (const d of document.querySelectorAll('dialog[open]')) d.close();   // el gesto Atrás no debe dejar una hoja encima
   Promise.resolve(fn(cont, arg)).catch((e) => { console.error(e); cont.innerHTML = `<p class="vacio">Algo falló al abrir esta pantalla: ${esc(e.message)}</p>`; });
-  document.querySelectorAll('nav a').forEach((a) => { const h = a.getAttribute('href').slice(2); if (h === (PADRE[r] || r)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.querySelectorAll('nav a').forEach((a) => { const h = a.dataset.sec || a.getAttribute('href').slice(2); if (h === (PADRE[r] || r)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.body.dataset.r = r || 'inicio';
+  if (r === 'actividades' || r === 'registro') document.querySelector('[data-sec=historial]').href = `#/${r}`;   // Historial recuerda la última vista
+  const h1 = cont.querySelector('h1'); document.title = r && h1 ? `${h1.textContent} · Suna` : 'Suna';
+  if (!conservar && navegado) vista.focus({ preventScroll: true });   // el lector de pantalla y el teclado siguen a la pantalla nueva
   scrollTo(0, y);
 }
 const tema = () => { const t = D.ajuste('tema'); if (t === 'auto') delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = t; };
@@ -27,7 +32,7 @@ function estado() {
   boton.querySelector('span').textContent = { apagado: 'Sin conectar', listo: 'Al día', sincronizando: 'Sincronizando', error: 'Error', prueba: 'Datos locales' }[s.estado];
 }
 boton.onclick = () => { if (['apagado', 'prueba'].includes(D.sync.estado)) location.hash = '#/ajustes'; else D.sincronizar().then(() => aviso('Al día'), (e) => aviso(e.message, true)); };
-document.getElementById('nuevo').onclick = () => editarActividad(null);
+document.querySelectorAll('[data-nueva]').forEach((b) => { b.onclick = () => editarActividad(null); });
 
 // Regreso de Coros: ?code=…&state=… Se quita de la dirección enseguida y se entrega al workflow, que es quien puede usarlo.
 // Si aquí aún no está conectado el repositorio, espera en esta pestaña hasta que lo esté.
@@ -46,7 +51,8 @@ function terminarCoros() {
 }
 
 await D.iniciar(); tema(); estado(); pintar(); terminarCoros();
-addEventListener('hashchange', () => { history.replaceState({ interno: true }, ''); pintar(); });
+document.querySelector('.salto').onclick = (e) => { e.preventDefault(); vista.focus(); };
+addEventListener('hashchange', () => { navegado = true; history.replaceState({ interno: true }, ''); pintar(); });
 D.alCambiar((q) => {
   estado(); tema();
   if (q === 'sync' && D.sync.estado === 'listo' && !D.sync.coros && sessionStorage.getItem('regreso')) terminarCoros();

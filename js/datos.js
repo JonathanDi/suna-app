@@ -162,7 +162,7 @@ async function ciclo() {
 /** orden: 'sincronizar', 'conectar' (termina al publicarse el enlace) o 'canjear' (extra = {codigo, estado}). */
 export async function pedirCoros(orden, extra) {
   if (sync.coros) throw new Error('Ya hay una consulta a Coros en curso.');
-  sync.coros = true; avisar('sync');
+  sync.coros = orden; avisar('sync');
   try { return await esperarCoros(orden, extra); } finally { sync.coros = false; avisar('sync'); }
 }
 async function esperarCoros(orden, extra) {

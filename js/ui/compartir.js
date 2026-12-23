@@ -21,10 +21,9 @@ export function abrirCompartir(a) {
   const st = { tam: 'historia', fondo: 'via', estilo: 'linea', titulo: true, trazo: true, datos: new Set(Object.keys(todo).slice(0, 3)), foto: null, x: 0, y: 0, z: 1 };
   const fondos = { via: 'Vía', foto: 'Foto', ...(pts ? { mapa: 'Mapa' } : {}), nada: 'Transparente' };
   const h = hoja('Compartir', `<div class="comp"><div class="lienzo"><canvas aria-label="Vista previa"></canvas></div><div class="comp-op">
-    <label class="btn ancho">Elegir foto<input type="file" accept="image/*" hidden></label>
-    <h3>Fondo</h3>${segmento('fondo', fondos, st.fondo)}<h3>Formato</h3>${segmento('tam', { historia: 'Historia', retrato: 'Retrato', cuadro: 'Cuadrado' }, st.tam)}<h3>Estilo</h3>${segmento('estilo', { linea: 'Línea', grande: 'Grande', senal: 'Señal' }, st.estilo)}
+    <p class="tenue" data-pista></p><details${innerWidth >= 700 ? ' open' : ''}><summary>Personalizar</summary><h3>Fondo</h3>${segmento('fondo', fondos, st.fondo)}<h3>Formato</h3>${segmento('tam', { historia: 'Historia', retrato: 'Retrato', cuadro: 'Cuadrado' }, st.tam)}<h3>Estilo</h3>${segmento('estilo', { linea: 'Línea', grande: 'Grande', senal: 'Señal' }, st.estilo)}
     <h3>Mostrar</h3><div class="fichas">${Object.entries(todo).map(([k, v]) => `<button type="button" data-d="${k}" aria-pressed="${st.datos.has(k)}">${v[0]}</button>`).join('')}<button type="button" data-d="titulo" aria-pressed="true">Título</button>${pts || a.tira ? `<button type="button" data-d="trazo" aria-pressed="true">${pts ? 'Ruta' : 'Largos'}</button>` : ''}</div>
-    <p class="tenue" data-pista></p><div class="acciones"><button class="btn" data-enviar>Compartir</button><button class="btn sec" data-bajar>Guardar imagen</button></div></div></div>`, { ancha: true });
+    <button class="btn sec" data-bajar>Guardar imagen</button></details></div></div><div class="acciones fijo"><label class="btn sec">Elegir foto<input type="file" class="oculto" accept="image/*"></label><button class="btn" data-enviar>Compartir</button></div>`, { ancha: true });
   const cv = h.el.querySelector('canvas'); const c = cv.getContext('2d'); const teselas = new Map(); let turno = 0;
 
   async function usarFoto(blob) { st.foto = await createImageBitmap(blob, { imageOrientation: 'from-image' }).catch(() => { throw new Error('No pude leer esa imagen. Prueba con JPG o PNG.'); }); st.fondo = 'foto'; st.x = st.y = 0; st.z = 1; pintar(); }
@@ -33,7 +32,7 @@ export function abrirCompartir(a) {
   async function pintar() {
     const yo = ++turno; const [W, H] = TAM[st.tam]; cv.width = W; cv.height = H; cv.style.aspectRatio = `${W}/${H}`;
     h.el.querySelectorAll('[data-seg]').forEach((s) => s.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === st[s.dataset.seg])));
-    h.el.querySelector('[data-pista]').textContent = st.fondo === 'foto' ? (st.foto ? 'Arrastra la foto para acomodarla; usa la rueda o pellizca para acercarla.' : 'Elige una foto para usarla de fondo.') : st.fondo === 'nada' ? 'PNG sin fondo, para ponerlo encima de tu foto en Instagram.' : '';
+    h.el.querySelector('[data-pista]').textContent = st.fondo === 'foto' ? (st.foto ? 'Arrastra la foto para acomodarla; usa la rueda o pellizca para acercarla.' : 'Elige una foto para usarla de fondo.') : st.fondo === 'nada' ? 'PNG sin fondo, para ponerlo encima de tu foto en Instagram.' : 'Elige una foto tuya o compártela así.';
     cv.classList.toggle('cuadros', st.fondo === 'nada');
     let trazoMapa = null;
     if (st.fondo === 'mapa') { trazoMapa = await fondoMapa(W, H); if (yo !== turno) return; }

@@ -1,10 +1,10 @@
 import * as D from '../datos.js';
 import { deporte, DEPORTES } from '../deportes.js';
 import { decodificar } from '../procesar.js';
-import { equipoDe, zonas, distanciaCorregida, logros } from '../calculos.js';
-import { esc, nodo, icono, iconoDep, dist, dur, ritmo, cuando, n, hoja, aviso, datosForm, confirmar } from './base.js';
+import { parecida, tiempoRitmo, diaDe, equipoDe, zonas, distanciaCorregida, logros } from '../calculos.js';
+import { esc, nodo, icono, iconoDep, dist, dur, ritmo, cuando, n, fDia, hoja, aviso, datosForm, confirmar } from './base.js';
 import { crearMapa } from './mapa.js';
-import { lineas } from './graficas.js';
+import { lineas, tiraLargos } from './graficas.js';
 import { datosClave, NOMBRE_PUESTO, cargarFotos } from './inicio.js';
 import { abrirCompartir } from './compartir.js';
 
@@ -14,23 +14,36 @@ export async function detalle(cont, id) {
   const a = D.actividad(id); const acts = D.actividades();
   if (!a) { cont.innerHTML = '<p class="vacio">Esta actividad no existe o está oculta.</p>'; return; }
   const g = deporte(a.deporte).grupo; const eq = equipoDe(a, D.equipo()); const L = logros(a, acts); const corr = distanciaCorregida(a);
-  const otros = [
-    ['Pulso medio', a.fcMedia && `${a.fcMedia} lpm`], ['Pulso máximo', a.fcMax && `${a.fcMax} lpm`], ['Carga', a.carga && n(a.carga)], ['Enfoque', a.enfoque], ['Efecto aeróbico', a.te && n(a.te, 1)],
-    ['Desnivel', a.subida != null && a.linea && `${n(a.subida)} m`], ['Calorías', a.kcal && n(a.kcal)], ['Cadencia', a.cad && g !== 'otros' && `${a.cad} ${g === 'correr' ? 'ppm' : g === 'nadar' ? 'brazadas/min' : 'rpm'}`], ['Potencia', a.pot && `${a.pot} W`],
-    ['SWOLF', a.swolf], ['Piscina', a.piscina && `${a.piscina} m`], [g === 'nadar' ? 'Agua' : 'Temperatura', a.temp && `${a.temp} °C`], ['Tiempo total', a.total && a.total - a.duracion > 20 && dur(a.total)], ['Nadando', a.activo && a.piscina && dur(a.activo)], ['Esfuerzo', a.esfuerzo && `${a.esfuerzo}/10, ${ESF[a.esfuerzo].toLowerCase()}`], ['Equipo', eq && esc(eq.nombre)],
-  ].filter((x) => x[1]);
+  const datos = (xs) => xs.filter((x) => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  const clave = datos([
+    ['Pulso medio', a.fcMedia && `${a.fcMedia} lpm`], ['Pulso máximo', a.fcMax && `${a.fcMax} lpm`], ['Carga', a.carga && n(a.carga)], ['Desnivel', a.subida != null && a.linea && `${n(a.subida)} m`], ['Calorías', a.kcal && n(a.kcal)],
+    ['Esfuerzo', a.esfuerzo && `${ESF[a.esfuerzo]} (${a.esfuerzo}/10)`], ['Equipo', eq && esc(eq.nombre)],
+  ]);
+  const mas = datos([
+    ['Enfoque', a.enfoque], ['Efecto aeróbico (0 a 5)', a.te && n(a.te, 1)], ['Cadencia', a.cad && g !== 'otros' && `${a.cad} ${g === 'correr' ? 'pasos/min' : g === 'nadar' ? 'brazadas/min' : 'rpm'}`], ['Potencia', a.pot && `${a.pot} W`],
+    ['SWOLF (segundos + brazadas por largo)', a.swolf], ['Piscina', a.piscina && `${a.piscina} m`], [g === 'nadar' ? 'Agua' : 'Temperatura', a.temp && `${a.temp} °C`], ['Tiempo total', a.total && a.total - a.duracion > 20 && dur(a.total)], ['Nadando', a.activo && a.piscina && dur(a.activo)],
+  ]);
   cont.innerHTML = `<article class="detalle g-${g}"><div class="titulo"><a class="redondo" href="#/actividades" data-volver aria-label="Volver">${icono('atras')}</a>${iconoDep(a.deporte)}<div class="t-t"><h1>${esc(a.nombre)}</h1><p>${esc(cuando(a))}</p></div></div>
-    <div class="acciones"><button class="btn" data-a="compartir">${icono('compartir')} Compartir</button><button class="btn sec" data-a="foto">${icono('foto')} Agregar foto</button><button class="btn sec" data-a="editar">${icono('editar')} Editar</button><input type="file" accept="image/*" multiple hidden></div>
-    ${a.nota ? `<p class="nota grande">${esc(a.nota)}</p>` : ''}
     <dl class="claves grandes">${datosClave(a).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-    ${corr ? `<div class="franja"><p>El reloj contó mal ${[a.dobles && `${a.dobles} ${a.dobles > 1 ? 'giros que no vio' : 'giro que no vio'}`, a.falsos && `${a.falsos} de más`].filter(Boolean).join(' y ')}. ${a.distanciaReloj ? `Ya está corregida (el reloj marcó ${n(a.distanciaReloj)} m).` : `Nadaste cerca de ${n(corr)} m.`}</p><button class="btn sec" data-a="corregir">${a.distanciaReloj ? 'Volver a la del reloj' : 'Corregir distancia'}</button></div>` : ''}
+    ${frente(a, acts)}
+    <div class="acciones tres"><button class="btn" data-a="compartir">${icono('compartir')} Compartir</button><button class="btn sec" data-a="foto">${icono('foto')} Foto</button><button class="btn sec" data-a="editar">${icono('editar')} Editar</button><input type="file" accept="image/*" multiple hidden></div>
+    ${a.nota ? `<p class="nota grande">${esc(a.nota)}</p>` : ''}
+    ${a.esfuerzo ? '' : `<section class="bloque sentir"><h2>¿Cómo te sentiste?</h2><div class="cinco">${[[2, 'Suave'], [4, 'Moderado'], [6, 'Algo duro'], [8, 'Muy duro'], [10, 'Máximo']].map(([v, t]) => `<button type="button" data-esf="${v}">${t}</button>`).join('')}</div></section>`}
+    ${corr ? `<div class="franja"><p>El reloj ${[a.dobles && `no contó ${a.dobles} ${a.dobles > 1 ? 'giros' : 'giro'}`, a.falsos && `contó ${a.falsos} de más`].filter(Boolean).join(' y ')}. ${a.distanciaReloj ? `Ya está corregida (el reloj marcó ${n(a.distanciaReloj)} m).` : `Nadaste cerca de ${n(corr)} m${a.activo ? `, a ${ritmo(corr, a.activo, a.deporte).v} /100 m` : ''}.`}</p><button class="btn sec" data-a="corregir">${a.distanciaReloj ? 'Volver a la del reloj' : `Corregir a ${n(corr)} m`}</button></div>` : ''}
     <div class="fotos">${(a.fotos || []).map((f) => `<button type="button" class="foto" data-foto="${esc(f)}" aria-label="Ver foto"></button>`).join('')}</div>
-    <div data-mapa></div>
-    ${otros.length ? `<dl class="datos">${otros.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
-    ${a.mejores ? `<section class="bloque"><h2>Mejores tramos de esta sesión</h2><ul class="tramos">${Object.entries(a.mejores).map(([k, t]) => { const p = L.find((x) => x.nombre === k)?.puesto; return `<li><span>${k}</span><b>${dur(t)}</b>${p ? `<em>${NOMBRE_PUESTO[p]}</em>` : ''}</li>`; }).join('')}</ul></section>` : ''}
-    <div data-serie>${a.detalle ? '<p class="tenue">Cargando gráficas…</p>' : a.fuente === 'coros' ? '<p class="tenue">El detalle (ruta, gráficas y parciales) aún no ha llegado de Coros. Coros entrega hasta 50 archivos al día, así que el historial se completa en varios días.</p>' : ''}</div></article>`;
+    <div class="cols"><div data-mapa></div><div class="col-r">
+    ${clave || mas ? `<section class="bloque">${clave ? `<dl class="datos">${clave}</dl>` : ''}${mas ? `<details${innerWidth >= 1000 ? ' open' : ''}><summary>Más datos</summary><dl class="datos">${mas}</dl></details>` : ''}</section>` : ''}
+    ${a.mejores ? `<section class="bloque"><h2>Mejores tramos de esta sesión</h2><ul class="tramos">${Object.entries(a.mejores).filter(([, t]) => t <= a.duracion * 1.02).map(([k, t]) => { const p = L.find((x) => x.nombre === k)?.puesto; return `<li><span>${k}</span><b>${dur(t)}</b>${p ? `<em>${NOMBRE_PUESTO[p]}</em>` : ''}</li>`; }).join('')}</ul></section>` : ''}<div data-lado></div></div>
+    <div data-serie>${a.detalle ? '<p class="tenue">Cargando gráficas…</p>' : a.fuente === 'coros' ? '<p class="tenue">El detalle (ruta, gráficas y parciales) aún no ha llegado de Coros. Coros entrega hasta 50 archivos al día, así que el historial se completa en varios días.</p>' : ''}</div></div></article>`;
   cargarFotos(cont);
   cont.querySelector('[data-volver]').onclick = (e) => { if (history.length > 1 && document.referrer !== '' || history.state?.interno) { e.preventDefault(); history.back(); } };
+  cont.querySelector('.cinco')?.addEventListener('click', async (e) => {
+    const v = Number(e.target.dataset.esf); if (!v) return;
+    await D.editar(a.id, { esfuerzo: v });
+    const h = hoja('Guardado', `<form class="form"><p>${ESF[v]} (${v}/10). Puedes ajustarlo en Editar.</p><label>¿Algo que anotar? (opcional)<textarea name="nota" rows="3" placeholder="Molestias, clima, sensaciones">${esc(a.nota || '')}</textarea></label><div class="acciones"><button class="btn">Guardar nota</button><button type="button" class="btn sec" data-des>Deshacer esfuerzo</button></div></form>`);
+    h.el.querySelector('form').onsubmit = async (x) => { x.preventDefault(); await D.editar(a.id, { nota: x.target.nota.value.trim() }); h.cerrar(); };
+    h.el.querySelector('[data-des]').onclick = async () => { await D.editar(a.id, { esfuerzo: null }); h.cerrar(); };
+  });
   const entrada = cont.querySelector('input[type=file]');
   cont.querySelector('.acciones').addEventListener('click', (e) => { const q = e.target.closest('[data-a]')?.dataset.a; if (q === 'compartir') abrirCompartir(a); if (q === 'foto') entrada.click(); if (q === 'editar') editarActividad(a); });
   entrada.onchange = async () => { try { for (const f of entrada.files) await D.agregarFoto(a.id, await reducir(f)); aviso('Foto agregada'); } catch (e) { aviso(e.message, true); } };
@@ -43,7 +56,19 @@ export async function detalle(cont, id) {
   const pts = s?.lat ? s.lat.map((x, i) => [x, s.lng[i]]).filter((p) => p[0] != null) : a.linea ? decodificar(a.linea) : null;
   if (pts?.length > 1) { mapa = crearMapa([{ pts, clase: 'trazo' }], { alto: innerWidth > 900 ? 380 : 280, extremos: true }); cont.querySelector('[data-mapa]').append(mapa.el); }
   const zona = cont.querySelector('[data-serie]'); if (!s) { if (a.detalle) zona.innerHTML = '<p class="tenue">No hay gráficas disponibles sin conexión.</p>'; return; }
-  zona.replaceChildren(...graficasDe(a, s, mapa), ...tablasDe(a, s));
+  const partes = [...graficasDe(a, s, mapa), ...tablasDe(a, s)];
+  zona.replaceChildren(...partes.filter((p) => !p.dataset.r)); cont.querySelector('[data-lado]').replaceChildren(...partes.filter((p) => p.dataset.r));
+}
+
+/** Una frase que compara con la sesión anterior parecida. Sin colores: ir más lento puede ser el plan. */
+function frente(a, acts) {
+  const b = parecida(a, acts); if (!b) return '';
+  const med = deporte(a.deporte).medida; const x = [];
+  // Con giros no vistos claros (y ninguno de más) compara con la distancia corregida, marcada con ≈
+  const ap = (q) => q.dobles && !q.falsos && q.distanciaReloj == null && distanciaCorregida(q); const v = (q) => (ap(q) || q.distancia) / tiempoRitmo(q); const signo = ap(a) || ap(b) ? '≈' : '';
+  if (med === 'velocidad') { const d = (v(a) - v(b)) * 3.6; x.push(Math.abs(d) < 0.2 ? 'misma velocidad' : `${n(Math.abs(d), 1)} km/h más ${d > 0 ? 'rápido' : 'lento'}`); } else if (med) { const k = med === 'ritmo100' ? 100 : 1000; const d = Math.round(k / v(a)) - Math.round(k / v(b)); x.push(Math.abs(d) < 2 ? 'mismo ritmo' : `${signo}${Math.abs(d)} s/${k === 100 ? '100 m' : 'km'} más ${d < 0 ? 'rápido' : 'lento'}`); }
+  if (a.fcMedia && b.fcMedia) { const d = a.fcMedia - b.fcMedia; x.push(Math.abs(d) < 3 ? 'pulso parecido' : `${Math.abs(d)} lpm ${d > 0 ? 'más' : 'menos'}`); }
+  return x.length ? `<p class="frente">Frente a la <a href="#/actividad/${b.id}">sesión parecida del ${fDia(diaDe(b))}</a>: ${x.join(' y ')}.</p>` : '';
 }
 
 function suave(xs, k) { return xs.map((x, i) => { if (x == null) return null; let t = 0; let c = 0; for (let j = Math.max(0, i - k); j <= Math.min(xs.length - 1, i + k); j++) if (xs[j] != null) { t += xs[j]; c++; } return t / c; }); }
@@ -66,7 +91,7 @@ function graficasDe(a, s, mapa) {
   const out = defs.map(([nom, clase, ys, fy, op]) => { const sec = nodo(`<section class="bloque"><h2>${nom}</h2></section>`); const q = lineas([{ nombre: nom, clase, pts: x.map((v, i) => [v, ys[i]]) }], { alto: 150, fx, fy, alPasar: pasar, etiqueta: `${nom} durante la actividad`, ...op }); gs.push(q); sec.append(q); return sec; });
   if (s.fc) {
     const lim = D.ajuste('zonas'); const z = zonas(s, lim); const t = z.reduce((p, q) => p + q, 0) || 1; const nz = ['Recuperación', 'Resistencia', 'Tempo', 'Umbral', 'Máximo'];
-    out.push(nodo(`<section class="bloque"><h2>Zonas de pulso</h2><ul class="zonas">${z.map((q, i) => `<li><span>Z${i + 1} ${nz[i]}<small>${i === 0 ? `menos de ${lim[0]}` : i === 4 ? `${lim[3]} o más` : `${lim[i - 1]} a ${lim[i] - 1}`}</small></span><div class="medidor"><i class="z${i + 1}" style="width:${(q / t) * 100}%"></i></div><b>${dur(q)}</b></li>`).join('')}</ul><p class="tenue">Coros entrega el pulso como promedio de cada minuto; los picos cortos no se ven.</p></section>`));
+    out.push(nodo(`<section class="bloque" data-r="1"><h2>Zonas de pulso</h2><ul class="zonas">${z.map((q, i) => `<li><span>Z${i + 1} ${nz[i]}<small>${i === 0 ? `menos de ${lim[0]}` : i === 4 ? `${lim[3]} o más` : `${lim[i - 1]} a ${lim[i] - 1}`}</small></span><div class="medidor"><i class="z${i + 1}" style="width:${(q / t) * 100}%"></i></div><b>${dur(q)}</b></li>`).join('')}</ul><p class="tenue">Coros entrega el pulso como promedio de cada minuto; los picos cortos no se ven.</p></section>`));
   }
   return out;
 }
@@ -80,10 +105,12 @@ function tablasDe(a, s) {
     out.push(tb(bici ? 'Cada 5 km' : 'Parciales por km', ['Km', 'Ritmo', '', 'Desnivel', 'Pulso'], s.parciales.map((p, i) => { const r = ritmo(p.d, p.t, a.deporte); ac += p.d; return `<tr><td>${p.d > 0.98 * (bici ? 5000 : 1000) ? n(Math.round(ac / 1000)) : n(ac / 1000, 2)}</td><td><b>${r?.v || dur(p.t)}</b></td><td class="t-b"><i style="width:${(v[i] / max) * 100}%"></i></td><td>${p.alt == null ? '–' : `${p.alt > 0 ? '+' : ''}${n(p.alt)} m`}</td><td>${p.fc || '–'}</td></tr>`; }), 'parc'));
   }
   const auto = s.parciales && s.vueltas?.slice(0, -1).every((q) => Math.abs(q.d - 1000) < 5);   // vueltas automáticas de 1 km = parciales
-  if (s.vueltas?.length > 1 && !auto) out.push(tb('Vueltas', ['#', 'Distancia', 'Tiempo', 'Ritmo', 'Pulso'], s.vueltas.map((q, i) => { const r = q.d ? ritmo(q.d, q.t, a.deporte) : null; return `<tr class="${q.d ? '' : 'pausa'}"><td>${i + 1}</td><td>${q.d ? dist(q.d, a.deporte) : 'Descanso'}</td><td>${dur(q.t)}</td><td>${r ? `${r.v} ${r.u}` : ''}</td><td>${q.fc || '–'}</td></tr>`; })));
+  if (s.vueltas?.length > 1 && !auto) out.push(tb('Vueltas', ['#', 'Distancia', 'Tiempo', 'Ritmo', 'Pulso'], s.vueltas.map((q, i) => { const r = q.d && !(s.largos && (q.t / q.d) * 100 < 45) ? ritmo(q.d, q.t, a.deporte) : null;   // un ritmo imposible es un largo mal cortado
+      return `<tr class="${q.d ? '' : 'pausa'}"><td>${i + 1}</td><td>${q.d ? dist(q.d, a.deporte) : 'Descanso'}</td><td>${dur(q.t)}</td><td>${r ? `${r.v} ${r.u}` : ''}</td><td>${q.fc || '–'}</td></tr>`; })));
   if (s.largos) {
     const max = Math.max(...s.largos.filter((l) => !l.e && l.t).map((l) => 1 / l.t)); let k = 0;
-    out.push(tb('Largos', ['#', 'Tiempo', '', 'Brazadas', 'SWOLF'], s.largos.map((l) => (l.p ? `<tr class="pausa"><td></td><td>${dur(l.p)}</td><td colspan="3">Descanso</td></tr>` : `<tr class="${l.e ? 'raro' : ''}"><td>${++k}</td><td><b>${n(l.t, 1)} s</b></td><td class="t-b"><i style="width:${l.e === 'falso' ? 0 : Math.min(100, (1 / l.t / max) * 100)}%"></i></td><td>${l.b ?? '–'}</td><td>${l.e === 'doble' ? 'Giro no visto' : l.e === 'falso' ? 'Giro de más' : l.b ? Math.round(l.t + l.b) : '–'}</td></tr>`)), 'parc'));
+    const ts = s.largos.filter((l) => l.t && !l.e).map((l) => l.t); const caja = nodo(`<section class="bloque"><h2>Largos</h2><p class="tenue">${s.largos.filter((l) => l.t).length} largos. Más rápido ${n(Math.min(...ts), 1)} s, más lento ${n(Math.max(...ts), 1)} s.</p>${a.tira ? tiraLargos(a.tira, 600, 70) : ''}<details><summary>Ver largo por largo</summary></details></section>`);
+    const tl = tb('Largos', ['#', 'Tiempo', '', 'Brazadas', 'SWOLF'], s.largos.map((l) => (l.p ? `<tr class="pausa"><td></td><td>${dur(l.p)}</td><td colspan="3">Descanso</td></tr>` : `<tr class="${l.e ? 'raro' : ''}"><td>${++k}</td><td><b>${n(l.t, 1)} s</b></td><td class="t-b"><i style="width:${l.e === 'falso' ? 0 : Math.min(100, (1 / l.t / max) * 100)}%"></i></td><td>${l.b ?? '–'}</td><td>${l.e === 'doble' ? 'Giro no visto' : l.e === 'falso' ? 'Giro de más' : l.b ? Math.round(l.t + l.b) : '–'}</td></tr>`)), 'parc'); tl.querySelector('h2').remove(); caja.querySelector('details').append(...tl.childNodes); out.push(caja);
   }
   return out;
 }
@@ -103,11 +130,11 @@ export function editarActividad(a) {
   const h = hoja(nueva ? 'Nueva actividad' : 'Editar actividad', `<form class="form"><label>Título<input name="nombre" maxlength="80" value="${esc(a?.nombre || '')}" ${nueva ? 'placeholder="Natación con Laura"' : ''}></label>
     <label>Deporte<select name="deporte">${opcionesDep(a?.deporte || 'fuerza')}</select></label>
     ${nueva ? `<label>Inicio<input type="datetime-local" name="inicio" value="${ahora}" required></label><div class="par"><label>Horas<input type="number" name="h" min="0" max="48" value="0" inputmode="numeric"></label><label>Minutos<input type="number" name="min" min="0" max="59" value="45" inputmode="numeric"></label></div>` : ''}
-    <div class="par"><label>Distancia (m)<input type="number" name="distancia" min="0" step="1" value="${a?.distancia ?? ''}" inputmode="numeric"></label>${nueva ? '<label>Pulso medio<input type="number" name="fcMedia" min="30" max="230" inputmode="numeric"></label>' : ''}</div>
+    ${nueva ? '<details><summary>Más detalles (distancia, nota, esfuerzo)</summary><div class="form">' : ''}<div class="par"><label>Distancia (m)<input type="number" name="distancia" min="0" step="1" value="${a?.distancia ?? ''}" inputmode="numeric"></label>${nueva ? '<label>Pulso medio<input type="number" name="fcMedia" min="30" max="230" inputmode="numeric"></label>' : ''}</div>
     <label>Nota<textarea name="nota" rows="3" placeholder="Cómo te sentiste, molestias, clima">${esc(a?.nota || '')}</textarea></label>
     <label>Esfuerzo <output>${a?.esfuerzo ? `${a.esfuerzo}/10` : 'sin marcar'}</output><input type="range" name="esfuerzo" min="0" max="10" value="${a?.esfuerzo || 0}"></label>
-    <label>Equipo<select name="equipo"><option value="auto"${eqSel === 'auto' ? ' selected' : ''}>Predeterminado del deporte</option><option value="ninguno"${eqSel === 'ninguno' ? ' selected' : ''}>Ninguno</option>${E.map((e) => `<option value="${e.id}"${eqSel === e.id ? ' selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></label>
-    <div class="acciones"><button class="btn">Guardar</button>${nueva ? '' : '<button type="button" class="btn peligro" data-o>Ocultar</button>'}</div></form>`);
+    <label>Equipo<select name="equipo"><option value="auto"${eqSel === 'auto' ? ' selected' : ''}>Predeterminado del deporte</option><option value="ninguno"${eqSel === 'ninguno' ? ' selected' : ''}>Ninguno</option>${E.map((e) => `<option value="${e.id}"${eqSel === e.id ? ' selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></label>${nueva ? '</div></details>' : ''}
+    <div class="acciones fijo"><button class="btn">Guardar</button>${nueva ? '' : '<button type="button" class="btn peligro" data-o>Ocultar</button>'}</div></form>`);
   const f = h.el.querySelector('form'); f.esfuerzo.oninput = () => { f.querySelector('output').textContent = Number(f.esfuerzo.value) ? `${f.esfuerzo.value}/10, ${ESF[f.esfuerzo.value].toLowerCase()}` : 'sin marcar'; };
   f.onsubmit = async (e) => {
     e.preventDefault(); const v = datosForm(f);
@@ -115,7 +142,7 @@ export function editarActividad(a) {
     const d = v.distancia === '' ? null : Number(v.distancia);
     try {
       if (nueva) {
-        const duracion = Number(v.h || 0) * 3600 + Number(v.min || 0) * 60; if (!duracion) { aviso('Escribe cuánto duró.', true); return; }
+        const duracion = Number(v.h || 0) * 3600 + Number(v.min || 0) * 60; if (!duracion) { aviso('Escribe cuánto duró: al menos 1 minuto.', true); f.min.focus(); return; }
         const t = new Date(v.inicio); const { equipo, ...r } = c;
         const id = await D.crear({ ...r, ...(equipo !== undefined ? { equipo } : {}), inicio: t.getTime() / 1000, tz: -t.getTimezoneOffset(), duracion, total: duracion, distancia: d, fcMedia: Number(v.fcMedia) || null });
         h.cerrar(); location.hash = `#/actividad/${id}`;

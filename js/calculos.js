@@ -35,7 +35,7 @@ export const METRICAS = {
   tiempo: { nombre: 'Tiempo', de: (a) => a.duracion || 0 },
   cantidad: { nombre: 'Actividades', de: () => 1 },
   subida: { nombre: 'Desnivel', de: (a) => a.subida || 0 },
-  carga: { nombre: 'Carga', de: (a) => a.carga || 0 },
+  carga: { nombre: 'Carga', de: (a) => a.carga ?? cargaEstimada(a) ?? 0 },
 };
 export const sumar = (acts, metrica) => acts.reduce((s, a) => s + METRICAS[metrica].de(a), 0);
 export const delGrupo = (acts, g) => (!g || g === 'todos' ? acts : acts.filter((a) => deporte(a.deporte).grupo === g));
@@ -99,12 +99,24 @@ export function records(todas, grupo) {
   const acts = delGrupo(todas, grupo);      // '5 km' existe en carrera y en bici: nunca mezclarlos
   return (ESFUERZOS[grupo] || []).map(([nombre, metros]) => ({
     nombre, metros,
-    marcas: acts.filter((a) => a.mejores?.[nombre]).map((a) => ({ t: a.mejores[nombre], id: a.id, dia: diaDe(a) })).sort((x, y) => x.t - y.t).slice(0, 3),
+    marcas: acts.filter((a) => a.mejores?.[nombre] && a.mejores[nombre] <= a.duracion * 1.02)   // más que el tiempo en movimiento = incluía una pausa
+     .map((a) => ({ t: a.mejores[nombre], id: a.id, dia: diaDe(a) })).sort((x, y) => x.t - y.t).slice(0, 3),
   })).filter((r) => r.marcas.length);
 }
+/** Sesiones del deporte que aún esperan su detalle de Coros (y por eso pueden cambiar las marcas). */
+export const sinAnalizar = (acts, grupo, antesDe = Infinity) => delGrupo(acts, grupo).filter((a) => a.fuente === 'coros' && !a.detalle && a.distancia && a.deporte !== 'aguas' && (a.intentos || 0) < 4 && a.inicio < antesDe).length;
+
+/** Sesión anterior comparable: mismo deporte y distancia parecida (±10 %); si alguna se llama igual, esa. */
+export function parecida(a, acts) {
+  if (!a.distancia) return null;
+  const xs = acts.filter((b) => b.deporte === a.deporte && b.inicio < a.inicio && b.distancia && Math.abs(b.distancia / a.distancia - 1) <= 0.1).sort((x, y) => y.inicio - x.inicio);
+  return xs.find((b) => b.nombre === a.nombre) || xs[0] || null;
+}
+
 /** Puesto (1–3) que ocupó cada esfuerzo entre todas las actividades HASTA esa fecha. */
 export function logros(a, acts) {
   const out = [];
+  if (sinAnalizar(acts, deporte(a.deporte).grupo, a.inicio)) return out;   // con sesiones previas sin analizar, "mejor marca" podría ser falso
   for (const [nombre, t] of Object.entries(a.mejores || {})) {
     const previos = acts.filter((b) => b.id !== a.id && b.inicio < a.inicio && deporte(b.deporte).grupo === deporte(a.deporte).grupo && b.mejores?.[nombre]);
     const puesto = previos.filter((b) => b.mejores[nombre] <= t).length + 1;
