@@ -159,21 +159,22 @@ async function ciclo() {
 }
 
 /** Pide a GitHub que consulte Coros ahora y espera el resultado. */
-export async function pedirCoros(orden, alEstado) {
+/** orden: 'sincronizar', 'conectar' (termina al publicarse el enlace) o 'canjear' (extra = {codigo, estado}). */
+export async function pedirCoros(orden, extra) {
   if (sync.coros) throw new Error('Ya hay una consulta a Coros en curso.');
   sync.coros = true; avisar('sync');
-  try { return await esperarCoros(orden, alEstado); } finally { sync.coros = false; avisar('sync'); }
+  try { return await esperarCoros(orden, extra); } finally { sync.coros = false; avisar('sync'); }
 }
-async function esperarCoros(orden, alEstado = () => {}) {
+async function esperarCoros(orden, extra) {
   const repo = crearRepo(config.repo, config.token);
   const firma = () => JSON.stringify([estado.ultima, estado.fallo, estado.vence]); const antes = firma();
-  await repo.lanzar(orden);
-  const limite = Date.now() + (orden === 'conectar' ? 18 : 6) * 60000;
+  await repo.lanzar(orden, extra);
+  const limite = Date.now() + (orden === 'canjear' ? 15 : 6) * 60000;
   while (Date.now() < limite) {
     await new Promise((r) => { setTimeout(r, 8000); });
     await sincronizar().catch(() => {});
     if (firma() === antes) continue;
-    alEstado(estado);
+    if (orden === 'conectar' && estado.conexion === 'esperando') return estado;
     if (estado.error) throw new Error(estado.error);
     if (estado.conexion === 'activa' && JSON.stringify(estado.ultima) !== JSON.stringify(JSON.parse(antes)[0])) return estado;
   }

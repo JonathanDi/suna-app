@@ -8,10 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       orden:
-        description: sincronizar o conectar
+        description: sincronizar, conectar (publica el enlace) o canjear (usa el código)
         type: choice
-        options: [sincronizar, conectar]
+        options: [sincronizar, conectar, canjear]
         default: sincronizar
+      codigo:
+        description: código que devolvió Coros (solo canjear)
+      estado:
+        description: marca que devolvió Coros (solo canjear)
 permissions:
   contents: write
 concurrency:
@@ -34,5 +38,7 @@ jobs:
           node app/sync/coros.mjs "$ORDEN"
         env:
           ORDEN: ${{ inputs.orden || 'sincronizar' }}
+          CODIGO: ${{ inputs.codigo }}
+          ESTADO: ${{ inputs.estado }}
           DATOS: datos
           SUNA_CLAVE: ${{ secrets.SUNA_CLAVE }}

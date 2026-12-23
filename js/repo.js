@@ -48,7 +48,7 @@ export function crearRepo(repo, token) {
       await gh('/git/refs/heads/main', { method: 'PATCH', body: { sha: c.sha } });
       return c.sha;
     },
-    lanzar: (orden) => gh(`/actions/workflows/${FLUJO}/dispatches`, { method: 'POST', body: { ref: 'main', inputs: { orden } } }),
+    lanzar: (orden, extra = {}) => gh(`/actions/workflows/${FLUJO}/dispatches`, { method: 'POST', body: { ref: 'main', inputs: { orden, ...extra } } }),
   };
 }
 

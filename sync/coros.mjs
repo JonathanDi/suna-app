@@ -1,5 +1,6 @@
 // Sincroniza Coros → repositorio privado de datos. Corre en GitHub Actions (Node 22), dentro del repo de datos.
-//   node coros.mjs conectar       muestra un enlace para autorizar y guarda la credencial cifrada
+//   node coros.mjs conectar       publica en estado.json el enlace para autorizar
+//   node coros.mjs canjear        cambia el código (CODIGO, ESTADO) que devolvió Coros por la credencial, y sincroniza
 //   node coros.mjs sincronizar    trae lo nuevo
 // Variables: SUNA_CLAVE (secreto con el que se cifra la credencial), DATOS (carpeta del repo de datos).
 import fs from 'node:fs';
@@ -13,6 +14,7 @@ import { leerLista, leerPulso, leerResumen, unir } from './textos.mjs';
 const BASE = process.env.COROS_URL || 'https://mcpus.coros.com';
 const DATOS = process.env.DATOS || '.';
 const CON_GIT = process.env.SIN_GIT !== '1';
+const REGRESO = process.env.REGRESO || 'https://jonathandi.github.io/suna-app/';
 const FIT_POR_CORRIDA = Number(process.env.FIT_POR_CORRIDA || 40);   // Coros permite 50 archivos al día
 const FIT_POR_DIA = 45;
 const f = (n) => path.join(DATOS, n);
@@ -25,14 +27,15 @@ function clave() {
   if (!process.env.SUNA_CLAVE || process.env.SUNA_CLAVE.length < 32) throw new Error('Falta el secreto SUNA_CLAVE (mínimo 32 caracteres).');
   return crypto.createHash('sha256').update(process.env.SUNA_CLAVE).digest();
 }
-function guardarCredencial(c) {
+const CREDENCIAL = 'coros-credencial.enc'; const PENDIENTE = 'coros-pendiente.enc';
+function cifrar(archivo, c) {
   const iv = crypto.randomBytes(12); const x = crypto.createCipheriv('aes-256-gcm', clave(), iv);
   const d = Buffer.concat([x.update(JSON.stringify(c), 'utf8'), x.final()]);
-  escribir('coros-credencial.enc', Buffer.concat([iv, x.getAuthTag(), d]).toString('base64'));
+  escribir(archivo, Buffer.concat([iv, x.getAuthTag(), d]).toString('base64'));
 }
-function leerCredencial() {
-  if (!fs.existsSync(f('coros-credencial.enc'))) return null;
-  const b = Buffer.from(fs.readFileSync(f('coros-credencial.enc'), 'utf8'), 'base64');
+function descifrar(archivo) {
+  if (!fs.existsSync(f(archivo))) return null;
+  const b = Buffer.from(fs.readFileSync(f(archivo), 'utf8'), 'base64');
   const x = crypto.createDecipheriv('aes-256-gcm', clave(), b.subarray(0, 12)); x.setAuthTag(b.subarray(12, 28));
   return JSON.parse(Buffer.concat([x.update(b.subarray(28)), x.final()]).toString('utf8'));
 }
@@ -41,7 +44,7 @@ function leerCredencial() {
 function subir(mensaje) {
   if (!CON_GIT) return;
   const git = (...a) => execFileSync('git', a, { cwd: DATOS, stdio: ['ignore', 'pipe', 'inherit'] }).toString();
-  git('add', '-A', '--', 'actividades.json', 'estado.json', 'series', 'originales', ...(fs.existsSync(f('coros-credencial.enc')) ? ['coros-credencial.enc'] : []));
+  git('add', '-A', '--', 'actividades.json', 'estado.json', 'series', 'originales', ...[CREDENCIAL, PENDIENTE].filter((n) => fs.existsSync(f(n)) || git('ls-files', n).trim()));
   if (!git('diff', '--cached', '--name-only').trim()) return;
   git('commit', '-q', '-m', mensaje);
   for (let i = 1; ; i++) {
@@ -68,45 +71,41 @@ async function pedir(url, op = {}) {
 }
 const formulario = (o) => ({ method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o) });
 
+// Coros solo da a las apps registradas el flujo con regreso a una página (authorization_code + PKCE).
+// El verificador nunca sale del repositorio privado (va cifrado), así que el código que vuelve por la URL no sirve por sí solo.
+const ALCANCE = 'openid mcp.tools offline_access';
 async function conectar() {
   const reg = await pedir(`${BASE}/connect/register`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      client_name: 'Suna (registro personal)', redirect_uris: ['http://127.0.0.1/listo'], token_endpoint_auth_method: 'none',
-      grant_types: ['urn:ietf:params:oauth:grant-type:device_code', 'refresh_token', 'authorization_code'], response_types: ['code'], scope: 'openid mcp.tools offline_access',
-    }),
+    body: JSON.stringify({ client_name: 'Suna', redirect_uris: [REGRESO], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], scope: ALCANCE }),
   });
   if (!reg.ok) throw new Error(`Coros no aceptó el registro de la app (${reg.status}): ${(await reg.text()).slice(0, 200)}`);
   const { client_id: cliente } = await reg.json();
-  const dr = await pedir(`${BASE}/oauth2/device_authorization`, formulario({ client_id: cliente, scope: 'openid mcp.tools offline_access', resource: `${BASE}/mcp` }));
-  if (!dr.ok) throw new Error(`Coros no entregó el código de autorización (${dr.status}): ${(await dr.text()).slice(0, 200)}`);
-  const d = await dr.json();
-  const enlace = d.verification_uri_complete || d.verification_uri;
-  const vence = Date.now() + Math.min(d.expires_in || 600, 840) * 1000;
-  console.log(`\n>>> Abre este enlace, inicia sesión en Coros y autoriza:\n${enlace}\nCódigo: ${d.user_code}\n`);
-  estado({ conexion: 'esperando', enlace, codigo: d.user_code, vence, error: null });
+  const verificador = crypto.randomBytes(48).toString('base64url'); const marca = crypto.randomBytes(18).toString('base64url');
+  const vence = Date.now() + 60 * 60000;
+  cifrar(PENDIENTE, { cliente, verificador, marca, vence });
+  const enlace = `${BASE}/oauth2/authorize?${new URLSearchParams({ client_id: cliente, response_type: 'code', redirect_uri: REGRESO, scope: ALCANCE, state: marca, code_challenge: crypto.createHash('sha256').update(verificador).digest('base64url'), code_challenge_method: 'S256', resource: `${BASE}/mcp` })}`;
+  estado({ conexion: 'esperando', enlace, vence, error: null });
   subir('coros: esperando autorizacion');
-  let espera = d.interval || 5;
-  while (Date.now() < vence) {
-    await dormir(espera);
-    const r = await pedir(`${BASE}/oauth2/token`, formulario({ grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: d.device_code, client_id: cliente }));
-    const j = await r.json().catch(() => ({}));
-    if (r.ok && j.access_token) {
-      if (!j.refresh_token) throw new Error('Coros autorizó, pero no entregó permiso de renovación: la sincronización automática no podría continuar.');
-      guardarCredencial({ cliente, refresh: j.refresh_token });
-      estado({ conexion: 'activa', enlace: null, codigo: null, vence: null, error: null });
-      subir('coros: conectado');
-      console.log('Conectado.');
-      return j.access_token;
-    }
-    if (j.error === 'slow_down') espera += 5;
-    else if (j.error !== 'authorization_pending') throw new Error(`Autorización rechazada: ${j.error || r.status}`);
-  }
-  throw new Error('El enlace venció sin autorización. Vuelve a pulsar "Conectar Coros".');
+  console.log('Enlace de autorización publicado en estado.json.');
+}
+async function canjear() {
+  const p = descifrar(PENDIENTE);
+  if (!p || p.vence < Date.now()) throw new Error('El enlace venció. Vuelve a pulsar "Conectar Coros".');
+  if (!process.env.CODIGO || process.env.ESTADO !== p.marca) throw new Error('La autorización no corresponde al último enlace. Vuelve a pulsar "Conectar Coros".');
+  const r = await pedir(`${BASE}/oauth2/token`, formulario({ grant_type: 'authorization_code', code: process.env.CODIGO, redirect_uri: REGRESO, client_id: p.cliente, code_verifier: p.verificador, resource: `${BASE}/mcp` }));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(`Coros rechazó la autorización (${j.error || r.status}). Vuelve a pulsar "Conectar Coros".`);
+  if (!j.refresh_token) throw new Error('Coros autorizó, pero no entregó permiso de renovación: la sincronización automática no podría continuar.');
+  cifrar(CREDENCIAL, { cliente: p.cliente, refresh: j.refresh_token });
+  fs.rmSync(f(PENDIENTE));
+  estado({ conexion: 'activa', enlace: null, vence: null, error: null });
+  subir('coros: conectado');
+  return j.access_token;
 }
 
 async function acceso() {
-  const c = leerCredencial();
+  const c = descifrar(CREDENCIAL);
   if (!c) return null;
   const r = await pedir(`${BASE}/oauth2/token`, formulario({ grant_type: 'refresh_token', refresh_token: c.refresh, client_id: c.cliente }));
   const j = await r.json().catch(() => ({}));
@@ -115,7 +114,7 @@ async function acceso() {
     throw new Error(`Coros no renovó el acceso (${r.status}).`);
   }
   // Si Coros rota la credencial, hay que guardarla y subirla YA: la anterior deja de servir.
-  if (j.refresh_token && j.refresh_token !== c.refresh) { guardarCredencial({ ...c, refresh: j.refresh_token }); subir('coros: credencial renovada'); }
+  if (j.refresh_token && j.refresh_token !== c.refresh) { cifrar(CREDENCIAL, { ...c, refresh: j.refresh_token }); subir('coros: credencial renovada'); }
   return j.access_token;
 }
 
@@ -229,12 +228,13 @@ export async function sincronizar(token) {
 const orden = process.argv[2];
 if (orden) {
   try {
-    const token = orden === 'conectar' ? await conectar() : await acceso();
+    if (orden === 'conectar') { await conectar(); process.exit(0); }
+    const token = orden === 'canjear' ? await canjear() : await acceso();
     if (!token) { console.log('Coros aún no está conectado. Usa "Conectar Coros" en la app.'); process.exit(0); }
     await sincronizar(token);
   } catch (e) {
     console.error(`ERROR: ${e.message}`);
-    try { estado({ error: e.message, fallo: new Date().toISOString(), enlace: null, codigo: null, vence: null, ...(e.reconectar || orden === 'conectar' ? { conexion: 'desconectada' } : {}) }); subir('coros: error'); } catch (x) { console.error(x.message); }
+    try { estado({ error: e.message, fallo: new Date().toISOString(), enlace: null, vence: null, ...(e.reconectar || orden !== 'sincronizar' ? { conexion: 'desconectada' } : {}) }); subir('coros: error'); } catch (x) { console.error(x.message); }
     process.exit(1);
   }
 }

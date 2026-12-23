@@ -75,10 +75,10 @@ export function importar(cont) {
 }
 
 function enlaceCoros(e) {
-  if (e.conexion !== 'esperando' || !e.enlace) return '';
+  if (e.conexion !== 'esperando' || !e.enlace || e.vence < Date.now()) return '';
   let u = null; try { u = new URL(e.enlace); } catch { /* enlace dañado */ }
   const ok = u?.protocol === 'https:' && /(^|\.)coros\.com$/.test(u.hostname);
-  return `<div class="franja"><p>${ok ? 'Abre Coros y autoriza.' : `Coros envió un enlace a un sitio que no reconozco (${esc(u?.host || 'dirección no válida')}). No lo abras sin comprobarlo.`} Código: <b>${esc(e.codigo || '')}</b></p>${ok ? `<a class="btn" target="_blank" rel="noopener" href="${esc(e.enlace)}">Autorizar en Coros</a>` : ''}</div>`;
+  return `<div class="franja"><p>${ok ? 'Inicia sesión en Coros y autoriza. Al terminar volverás a Suna.' : `Coros envió un enlace a un sitio que no reconozco (${esc(u?.host || 'dirección no válida')}). No lo abras sin comprobarlo.`}</p>${ok ? `<a class="btn" href="${esc(e.enlace)}">Autorizar en Coros</a>` : ''}</div>`;
 }
 
 export function ajustes(cont) {
@@ -94,8 +94,7 @@ export function ajustes(cont) {
   cont.querySelectorAll('[data-co]').forEach((b) => { b.onclick = async () => {
     cont.querySelectorAll('[data-co]').forEach((q) => { q.disabled = true; }); b.textContent = 'Esperando a GitHub…';
     try {
-      await D.pedirCoros(b.dataset.co, (e2) => { const caja = document.querySelector('[data-enlace]'); if (caja) caja.innerHTML = enlaceCoros(e2); });
-      aviso('Coros al día');
+      const r = await D.pedirCoros(b.dataset.co); aviso(r.conexion === 'esperando' ? 'Listo: ahora autoriza en Coros' : 'Coros al día');
     } catch (y) { aviso(y.message, true); }
     if (location.hash === '#/ajustes') ajustes(cont);
   }; });
