@@ -3,11 +3,12 @@ import { esc, aviso, icono } from './ui/base.js';
 import { inicio } from './ui/inicio.js';
 import { lista, registro, dia } from './ui/lista.js';
 import { detalle, editarActividad } from './ui/detalle.js';
-import { progreso } from './ui/progreso.js';
+import { anual } from './ui/anual.js';
+import { analitica } from './ui/analitica.js';
 import { mas, objetivos, equipo, mapa, importar, ajustes, refrescarPasos } from './ui/mas.js';
 
-const RUTAS = { '': inicio, actividades: lista, registro, dia, actividad: detalle, progreso, mas, objetivos, equipo, mapa, importar, ajustes };
-const PADRE = { actividades: 'historial', registro: 'historial', actividad: 'historial', dia: 'historial', objetivos: 'mas', equipo: 'mas', mapa: 'mas', importar: 'mas', ajustes: 'mas' };
+const RUTAS = { '': inicio, actividades: lista, registro, dia, actividad: detalle, analitica, progreso: (c) => analitica(c, 'volumen'), mas, objetivos, equipo, mapa, importar, ajustes, anual };
+const PADRE = { actividades: 'historial', registro: 'historial', actividad: 'historial', dia: 'historial', objetivos: 'mas', equipo: 'mas', mapa: 'mas', anual: 'mas', importar: 'mas', ajustes: 'mas' };
 const vista = document.getElementById('vista'); let actual = null; let navegado = false; const alturas = new Map();
 
 function pintar(conservar = false) {

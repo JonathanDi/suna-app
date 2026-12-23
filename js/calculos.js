@@ -99,7 +99,7 @@ export function records(todas, grupo) {
   const acts = delGrupo(todas, grupo);      // '5 km' existe en carrera y en bici: nunca mezclarlos
   return (ESFUERZOS[grupo] || []).map(([nombre, metros]) => ({
     nombre, metros,
-    marcas: acts.filter((a) => a.mejores?.[nombre] && a.mejores[nombre] <= a.duracion * 1.02)   // más que el tiempo en movimiento = incluía una pausa
+    marcas: acts.filter((a) => !a.excluida && a.mejores?.[nombre] && a.mejores[nombre] <= a.duracion * 1.02)   // más que el tiempo en movimiento = incluía una pausa
      .map((a) => ({ t: a.mejores[nombre], id: a.id, dia: diaDe(a) })).sort((x, y) => x.t - y.t).slice(0, 3),
   })).filter((r) => r.marcas.length);
 }
@@ -151,9 +151,6 @@ export function zonas(serie, limites) {
   for (let i = 1; i < m.length; i++) if (serie.fc?.[i]) z[limites.filter((l) => serie.fc[i] >= l).length] += m[i] - m[i - 1];
   return z;
 }
-
-/** Distancia real estimada de una sesión de piscina: suma o resta los largos que el reloj contó mal. */
-export const distanciaCorregida = (a) => (a.piscina && a.ajuste ? a.distancia + a.piscina * a.ajuste : null);
 
 /** Fusión por registro: gana el `u` (milisegundos) más reciente. Devuelve {out, cambioA, cambioB}. */
 export function fusionar(a = {}, b = {}) {

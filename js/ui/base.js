@@ -30,7 +30,7 @@ export const fLargo = f({ weekday: 'long', day: 'numeric', month: 'long' });
 export const fMes = f({ month: 'long', year: 'numeric' });
 export const fMesCorto = f({ month: 'short' });
 export const hora = (a) => new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date((a.inicio + (a.tz ?? -300) * 60) * 1000));
-export function cuando(a) { const d = diaDe(a); const h = hoyDia() - d; return `${h === 0 ? 'Hoy' : h === 1 ? 'Ayer' : `${fLargo(d)}${isoDe(d).slice(0, 4) !== isoDe(hoyDia()).slice(0, 4) ? ` de ${isoDe(d).slice(0, 4)}` : ''}`}, ${hora(a)}`; }
+export function cuando(a) { const d = diaDe(a); const h = hoyDia() - d; return `${h === 0 ? 'Hoy' : h === 1 ? 'Ayer' : `${fLargo(d)}${isoDe(d).slice(0, 4) !== isoDe(hoyDia()).slice(0, 4) ? ` de ${isoDe(d).slice(0, 4)}` : ''}`}${a.sinHora ? '' : `, ${hora(a)}`}`; }
 export const isoDe = (dia) => fechaDe(dia).toISOString().slice(0, 10);
 
 const T = {

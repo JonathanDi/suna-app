@@ -4,7 +4,7 @@
 
 import { desdeFit, deporte } from './deportes.js';
 
-export const VERSION_SERIE = 1;
+export const VERSION_SERIE = 2;   // al subirla, la sincronización reprocesa los originales guardados
 const MAX_PUNTOS = 1200;
 const PAUSA_S = 5;                 // hueco entre muestras que se considera pausa
 const red = (x, n = 0) => (x == null || Number.isNaN(x) ? null : Math.round(x * 10 ** n) / 10 ** n);
@@ -58,6 +58,9 @@ export function procesarGpx(texto) {
 function procesar(o) {
   const { dep, puntos } = o;
   const grupo = deporte(dep).grupo;
+  // Saltos del GPS: más rápido de lo humanamente posible. Se descuentan los metros sobrantes, también del total.
+  const tope = { correr: 9, bici: 25, otros: 9 }[grupo]; let sobra = 0;
+  if (tope && !['cinta', 'rodillo'].includes(dep)) puntos.forEach((p, i) => { const q = puntos[i - 1]; if (p.d == null) return; p.d0 = p.d; if (q?.d0 != null) { const dt = Math.max(1, p.t - q.t); const dd = p.d0 - q.d0; if (dd > 30 && dd / dt > tope) sobra += dd; } p.d -= sobra; });
   // Tiempo activo acumulado (sin pausas)
   let m = 0;
   puntos.forEach((p, i) => {
@@ -69,17 +72,18 @@ function procesar(o) {
   const gps = puntos.filter((p) => p.lat != null && p.lng != null);
   const desnivel = o.subida == null && gps.length ? subidaDe(puntos) : null;
 
+  const an = grupo === 'nadar' ? {} : metricasTierra(grupo, puntos); const hz = histograma(puntos);
   const largos = o.largos ? analizarLargos(o.largos, o.piscina || 25) : null;
   const resumen = limpiar({
     deporte: dep, inicio: Math.round(o.inicio), tz: o.tz,
-    duracion: red(o.tiempo ?? m), total: red(o.total), distancia: red(o.distancia) || null,
+    duracion: red(o.tiempo ?? m), total: red(o.total), distancia: red(o.distancia - sobra) || null, gps: sobra > 30 ? red(sobra) : null,
     kcal: o.kcal, subida: o.subida ?? desnivel?.subida, bajada: o.bajada ?? desnivel?.bajada,
     fcMedia: o.fcMedia ?? red(media(fcs)), fcMax: o.fcMax ?? (fcs.length ? Math.max(...fcs) : null),
     cad: o.cad ? (grupo === 'correr' ? o.cad * 2 : o.cad) : null, temp: o.temp, velMax: red(o.velMax, 2),
     pot: red(media(puntos.map((p) => p.pot).filter(Boolean))),
     linea: gps.length > 10 ? codificar(simplificar(gps, 120)) : null,
     mejores: mejoresDe(grupo, dep, puntos, largos),
-    piscina: largos ? o.piscina : null, activo: largos?.activo, swolf: largos?.swolf, dobles: largos?.dobles || null, falsos: largos?.falsos || null, ajuste: largos?.ajuste || null, tira: largos?.tira,
+    piscina: largos ? o.piscina : null, activo: largos?.activo, swolf: largos?.swolf, dobles: largos?.dobles || null, falsos: largos?.falsos || null, ajuste: largos?.ajuste || null, duda: largos?.duda || null, brz: largos?.brz, an: conDatos({ ...an, ...largos?.an, hz }), tira: largos?.tira,
   });
 
   const paso = Math.max(1, Math.ceil(puntos.length / MAX_PUNTOS));
@@ -99,6 +103,29 @@ const media = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
 const mediaFc = (pts, a, b) => media(pts.filter((p) => p.fc && p.t >= a && p.t <= b).map((p) => p.fc));
 const mediana = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
 function limpiar(o) { for (const k of Object.keys(o)) if (o[k] == null || (Array.isArray(o[k]) && !o[k].length)) delete o[k]; return o; }
+
+const conDatos = (o) => { limpiar(o); return Object.keys(o).length ? o : null; };
+/** Segundos por franja de 5 ppm desde 80: permite recalcular zonas aunque cambien los límites. */
+function histograma(pts) {
+  const h = []; for (let i = 1; i < pts.length; i++) { const dt = pts[i].m - pts[i - 1].m; if (pts[i].fc && dt) { const k = Math.max(0, Math.floor((pts[i].fc - 80) / 5)); h[k] = (h[k] || 0) + dt; } }
+  return h.length ? Array.from(h, (x) => red(x || 0)) : null;
+}
+/**
+ * Carrera y bici: deriva cardiaca (cuánto cae la velocidad por latido en la segunda mitad), altitud media y
+ * bloques de ~5 min [velocidad m/s, pulso, cadencia, desnivel m/km] sin los primeros 5 min (el pulso aún sube).
+ */
+function metricasTierra(grupo, pts) {
+  const alt = media(pts.map((p) => p.alt).filter((x) => x != null)); const p = pts.filter((q) => q.d != null); const out = { alt: red(alt) };
+  if (!['correr', 'bici'].includes(grupo) || p.length < 60) return out;
+  const tramo = (a, b) => { const s = p.filter((q) => q.m >= a && q.m <= b); if (s.length < 20) return null; const t = s.at(-1).m - s[0].m; const f = media(s.map((q) => q.fc).filter(Boolean)); const h = s.filter((q) => q.alt != null); const d = s.at(-1).d - s[0].d; return { v: d / t, f, c: media(s.map((q) => q.cad).filter(Boolean)), s: h.length ? ((h.at(-1).alt - h[0].alt) / d) * 1000 : null, t }; };
+  const fin = p.at(-1).m; const blo = [];
+  for (let a = 300; a + 240 <= fin; a += 300) { const x = tramo(a, Math.min(fin, a + 300)); if (x?.f && x.v > 0.5) blo.push([red(x.v, 2), red(x.f), x.c ? red(grupo === 'correr' ? x.c * 2 : x.c) : null, red(x.s)]); }
+  if (blo.length) out.blo = blo;
+  // El sensor de muñeca a veces cuenta pasos en vez de latidos: parte del tiempo en que pulso y cadencia coinciden (±3)
+  const pc = grupo === 'correr' ? p.filter((q) => q.fc && q.cad > 70) : []; if (pc.length > 300) out.peg = red(pc.filter((q) => Math.abs(q.fc - q.cad * 2) <= 3).length / pc.length, 2);
+  if (fin >= 1800) { const a = tramo(300, (fin + 300) / 2); const b = tramo((fin + 300) / 2, fin); if (a?.f && b?.f && a.v && b.v) { out.deriva = red((1 - (b.v / b.f) / (a.v / a.f)) * 100, 1); out.split = red((b.v / a.v - 1) * 100, 1); } }
+  return out;
+}
 
 function subidaDe(pts) {
   let subida = 0; let bajada = 0; let ref = null;
@@ -133,6 +160,7 @@ function parciales(pts, metrosTramo) {
  * Largos de piscina. Detecta los dos errores típicos del reloj:
  *   doble → no vio el giro (mucho tiempo Y muchas brazadas a la vez)
  *   falso → inventó un giro (tiempo imposible)
+ * `ajuste` = largos que faltan o sobran con seguridad (se corrigen solos); `duda` = indicios que no alcanzan para corregir.
  */
 export function analizarLargos(lista, piscina) {
   const activos = lista.filter((l) => l.tipo === 1 && l.tiempo);
@@ -150,25 +178,37 @@ export function analizarLargos(lista, piscina) {
   for (const i of D) if (D.some((j) => j !== i && Math.abs(j - i) <= 2)) delete out[i].e;
   const buenos = out.filter((l) => l.t && !l.e);
   // Largos de más o de menos: un doble suma 1; una racha de falsos (con su vecino alargado, si lo hay) se recalcula por tiempo.
-  let ajuste = out.filter((l) => l.e === 'doble').length;
+  let ajuste = 0; let duda = 0;
+  for (const l of out) if (l.e === 'doble') { if (l.t / mt >= 1.8 && l.t / mt <= 2.35 && l.b / mb >= 1.7 && l.b / mb <= 2.6) ajuste++; else { l.e = 'duda'; duda++; } }
   const soloL = out.filter((l) => l.t);
   for (let i = 0; i < soloL.length; i++) {
     if (soloL[i].e !== 'falso') continue;
     let j = i; while (soloL[j + 1]?.e === 'falso') j++;
     let suma = soloL.slice(i, j + 1).reduce((x, l) => x + l.t, 0); let k = j - i + 1;
-    const vecino = [soloL[i - 1], soloL[j + 1]].filter((l) => l && !l.e && l.t > 1.2 * mt).sort((x, y) => y.t - x.t)[0];
+    const lados = [soloL[i - 1], soloL[j + 1]].filter((l) => l && !l.e);
+    const trozo = lados.find((l) => l.t < 0.78 * mt && Math.abs((l.t + suma) / mt - 1) < 0.2);   // dos trozos que juntos son un largo
+    const vecino = trozo || lados.filter((l) => l.t > 1.2 * mt).sort((x, y) => y.t - x.t)[0];
     if (vecino) { suma += vecino.t; k++; }
-    ajuste += Math.round(suma / mt) - k;
+    // Solo es seguro si lo que queda al unirlos se parece a largos enteros
+    const v = suma / mt; const dif = Math.round(v) - k; if (dif && Math.abs(v - Math.round(v)) > 0.2 && v > 0.35) duda++; else ajuste += dif;
     i = j;
   }
   const base = out.find((l) => l.i)?.i || 0;
   out.forEach((l) => { if (l.i) l.i -= base; });
   return {
-    lista: out, piscina, ajuste, activo: red(activos.reduce((x, l) => x + l.tiempo, 0)),
+    lista: out, piscina, ajuste, duda, brz: red(media(buenos.map((l) => l.b).filter(Boolean)), 1), an: metricasNado(out, piscina), activo: red(activos.reduce((x, l) => x + l.tiempo, 0)),
     dobles: out.filter((l) => l.e === 'doble').length, falsos: out.filter((l) => l.e === 'falso').length,
     swolf: red(media(buenos.filter((l) => l.b).map((l) => l.t + l.b))),
     tira: out.filter((l) => l.t).map((l) => Math.round(l.e === 'doble' ? l.t / 2 : l.e === 'falso' ? mt : l.t)).slice(0, 160),
   };
+}
+
+/** Fatiga (primer y último tercio), tramo más largo sin parar y pares tiempo-brazadas de los largos fiables. */
+function metricasNado(lista, piscina) {
+  const b = lista.filter((l) => l.t && !l.e); const k = Math.floor(b.length / 3);
+  const r = (x) => red((mediana(x.map((l) => l.t)) / piscina) * 100, 1);
+  let cont = 0; let max = 0; for (const l of lista) { if (l.t) { cont += l.e === 'falso' ? 0 : piscina * (l.e === 'doble' ? 2 : 1); max = Math.max(max, cont); } else if (l.p > 3) cont = 0; }
+  return limpiar({ t1: k >= 4 ? r(b.slice(0, k)) : null, t3: k >= 4 ? r(b.slice(-k)) : null, cont: max, tb: b.filter((l) => l.b).map((l) => [l.t, l.b]) });
 }
 
 function mejoresDe(grupo, dep, pts, largos) {
@@ -177,15 +217,16 @@ function mejoresDe(grupo, dep, pts, largos) {
   const out = {};
   if (largos) {
     // Acumulado por largo; un doble vale dos largos. Una ventana con un largo falso no cuenta.
-    const L = largos.lista;
+    const L = largos.lista; const mt = mediana(L.filter((l) => l.t && !l.e).map((l) => l.t));
+    const cortes = new Set(L.map((l, i) => (l.e === 'falso' || (l.t && l.t < 0.78 * mt) ? i : -1)).filter((i) => i >= 0));   // un largo sospechosamente rápido tampoco da marcas
     for (const [nombre, meta] of metas) {
       let mejor = Infinity;
       for (let i = 0; i < L.length; i++) {
-        if (!L[i].t) continue;
+        if (!L[i].t || cortes.has(i)) continue;
         let d = 0; let t = 0;
-        for (let j = i; j < L.length && L[j].e !== 'falso'; j++) {
+        for (let j = i; j < L.length && !cortes.has(j); j++) {
           t += L[j].t || L[j].p || 0;
-          if (L[j].t) d += largos.piscina * (L[j].e === 'doble' ? 2 : 1);
+          if (L[j].e === 'duda') break; if (L[j].t) d += largos.piscina * (L[j].e === 'doble' ? 2 : 1);
           if (d >= meta) { if (d === meta) mejor = Math.min(mejor, t); break; }
         }
       }

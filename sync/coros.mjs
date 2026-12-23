@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { leerFit } from '../js/fit.js';
 import { procesarFit } from '../js/procesar.js';
+import { reprocesar } from './reprocesar.mjs';
 import { leerLista, leerPulso, leerResumen, unir } from './textos.mjs';
 
 const BASE = process.env.COROS_URL || 'https://mcpus.coros.com';
@@ -164,6 +165,7 @@ export async function sincronizar(token) {
   const doc = leerJson('actividades.json', { app: 'suna', items: [] });
   const est = leerJson('estado.json', {});
   const porId = new Map(doc.items.map((a) => [a.id, a]));
+  const re = reprocesar([...porId.values()], DATOS); if (re) console.log(`Recalculadas ${re} con la versión nueva.`);
   const c = new Coros(token); await c.iniciar();
 
   // 1. Lista. La primera vez, todo; después, desde 30 días atrás (por si se subió algo tarde).

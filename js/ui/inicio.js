@@ -1,3 +1,4 @@
+import { disponible } from '../anual.js';
 import * as D from '../datos.js';
 import { racha, diaDe, hoyDia, lunesDe, avanceObjetivo, METRICAS, sumar, logros, tiempoRitmo } from '../calculos.js';
 import { deporte, GRUPOS } from '../deportes.js';
@@ -59,6 +60,7 @@ export function inicio(cont) {
     <section class="bloque"><h2>Esta semana</h2><dl class="claves">${[['Actividades', sem.length], ['Tiempo', dur(sumar(sem, 'tiempo'), true)], ['Carga', n(sumar(sem, 'carga'))]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${ritmoSemanal(acts)}</section>
     <section class="bloque"><div class="cab"><h2>Objetivos</h2><a href="#/objetivos">${obj.length ? 'Editar' : 'Crear uno'}</a></div>${obj.map((o) => tiraObjetivo(o, acts)).join('') || ''}</section></div>
     <div class="muro"></div></div>`;
+  if (disponible()) cont.querySelector('.lado').insertAdjacentHTML('afterbegin', `<a class="tu-anio" href="#/anual"><b>Tu ${new Date().getFullYear()}</b><span>El resumen de tu año, listo para compartir</span>${icono('adelante')}</a>`);
   const muro = cont.querySelector('.muro');
   const pintar = () => { muro.innerHTML = acts.slice(0, limite).map((a) => tarjeta(a, acts)).join('') + (acts.length > limite ? '<button class="btn sec ancho" data-mas>Ver más</button>' : ''); cargarFotos(muro); muro.querySelector('[data-mas]')?.addEventListener('click', () => { const k = limite; limite += 12; pintar(); muro.querySelectorAll('.tarjeta')[k]?.focus({ preventScroll: true }); }); };
   pintar();

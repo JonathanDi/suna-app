@@ -6,13 +6,14 @@ import { leerFit } from '../fit.js';
 import { esc, icono, n, hoja, aviso, datosForm, confirmar, isoDe, segmento, alSegmento } from './base.js';
 import { crearMapa } from './mapa.js';
 import { tiraObjetivo } from './inicio.js';
+import { disponible } from '../anual.js';
 import { editarActividad } from './detalle.js';
 
 const volver = (t, extra = '') => `<div class="titulo"><a class="redondo" href="#/mas" aria-label="Volver">${icono('atras')}</a><h1>${t}</h1>${extra}</div>`;
 const sel = (nombre, ops, v) => `<select name="${nombre}">${Object.entries(ops).map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
 
 export function mas(cont) {
-  const it = [['objetivos', 'Objetivos', 'Metas por semana, mes o año'], ['equipo', 'Equipo', 'Tenis y bicis, con sus kilómetros'], ['mapa', 'Mapa de recorridos', 'Todas tus rutas juntas'], ['importar', 'Importar archivos', 'FIT o GPX de otro reloj o app'], ['ajustes', 'Ajustes', 'Coros, repositorio, zonas y tema']];
+  const it = [...(disponible() ? [['anual', `Tu ${new Date().getFullYear()}`, 'El resumen de tu año, listo para compartir. Solo en diciembre']] : []), ['objetivos', 'Objetivos', 'Metas por semana, mes o año'], ['equipo', 'Equipo', 'Tenis y bicis, con sus kilómetros'], ['mapa', 'Mapa de recorridos', 'Todas tus rutas juntas'], ['importar', 'Importar archivos', 'FIT o GPX de otro reloj o app'], ['ajustes', 'Ajustes', 'Coros, repositorio, zonas y tema']];
   cont.innerHTML = `<div class="titulo"><h1>Más</h1></div><ul class="menu">${it.map(([h, t, s]) => `<li><a href="#/${h}"><span><b>${t}</b><small>${s}</small></span>${icono('adelante')}</a></li>`).join('')}</ul>`;
 }
 

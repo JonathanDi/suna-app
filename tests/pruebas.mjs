@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as c from '../js/calculos.js';
 import { analizarLargos, codificar, decodificar, simplificar } from '../js/procesar.js';
 import { leerLista, leerPulso, leerResumen } from '../sync/textos.mjs';
+import { limpiarActividad, sinDuplicados } from '../js/limpieza.js';
+import * as an from '../js/analitica.js';
 import { nombreBonito } from '../js/deportes.js';
 
 const casos = [];
@@ -78,6 +80,43 @@ prueba('lee el pulso por minuto con zona horaria', () => {
   assert.equal(m.get(Date.parse('2026-12-23T07:02:00-05:00') / 1000), 90); assert.equal(m.size, 5);
 });
 prueba('nombres', () => { assert.equal(nombreBonito('TÉCNICA DE CARRERA', 'correr'), 'Técnica de carrera'); assert.equal(nombreBonito('Bogotá Bike de Estrada', 'bici'), 'Bici en Bogotá'); });
+
+prueba('limpieza: corrige giros claros, respeta lo manual y se puede revertir', () => {
+  const p = act('2026-12-01T07:00', { deporte: 'piscina', piscina: 25, distancia: 1325, duracion: 2400, activo: 2200, ajuste: 2, nombre: 'Natación' });
+  const r = limpiarActividad(p); assert.equal(r.distancia, 1375); assert.equal(r.distanciaReloj, 1325); assert.equal(p.distancia, 1325);
+  assert.equal(limpiarActividad(p, { distancia: 1400 }).limpieza, undefined);
+  assert.equal(limpiarActividad(p, { limpiar: false }).distancia, 1325);
+  assert.equal(limpiarActividad({ ...p, ajuste: undefined }).limpieza, undefined);
+});
+prueba('limpieza: pruebas accidentales, ritmos y pulsos imposibles, distancia sin sentido', () => {
+  assert.equal(limpiarActividad(act('2026-01-01T07:00', { duracion: 11, distancia: 18 })).excluida, 'prueba');
+  assert.equal(limpiarActividad(act('2026-01-01T07:00', { duracion: 90, distancia: 392 })).excluida, undefined);
+  assert.ok(limpiarActividad(act('2026-01-01T07:00', { deporte: 'aguas', duracion: 573, distancia: 803 })).ritmoDudoso);
+  assert.equal(limpiarActividad(act('2026-01-01T07:00', { deporte: 'padel', distancia: 276 })).distancia, undefined);
+  const q = act('2026-01-01T07:00', { an: { peg: 0.68 } }); assert.ok(limpiarActividad(q).pulsoDudoso); assert.ok(!limpiarActividad(q, { revisado: true }).pulsoDudoso);
+});
+prueba('limpieza: duplicados por horario, sin tocar sesiones seguidas ni las que no tienen hora', () => {
+  const a = act('2026-01-01T07:00', { id: 'a', detalle: 1, fuente: 'coros' }); const b = act('2026-01-01T07:03', { id: 'b' }); const c = act('2026-01-01T07:31', { id: 'c' }); const d = act('2026-01-01T07:05', { id: 'd', deporte: 'bici' }); const e = act('2026-01-01T07:06', { id: 'e', sinHora: true });
+  assert.deepEqual([...sinDuplicados([a, b, c, d, e])], ['b']);
+});
+prueba('analítica: solo afirma tendencia si se distingue del azar', () => {
+  assert.ok(an.recta(Array.from({ length: 10 }, (_, i) => [i, 100 - i + (i % 2)])).clara);
+  assert.ok(!an.recta([[0, 1], [1, 5], [2, 2], [3, 4], [4, 1], [5, 5], [6, 2], [7, 4]]).clara);
+  assert.ok(!an.recta([[0, 1], [1, 2], [2, 3]]).clara);                       // muy pocos puntos
+});
+prueba('analítica: zonas desde el histograma, aunque el límite caiga dentro de una franja', () => {
+  const r = an.intensidad([{ an: { hz: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100] } }, { an: { hz: [50] }, pulsoDudoso: true }], [120, 143, 160, 175]);   // 140–145
+  assert.deepEqual(r.z.map(Math.round), [0, 60, 40, 0, 0]); assert.equal(r.n, 1);
+});
+prueba('analítica: pronóstico de Riegel y ritmo a pulso fijo', () => {
+  const p = an.pronostico([act('2026-12-01T07:00', { nombre: 'Carrera', distancia: 10000, duracion: 3000 })], dia('2026-12-23')); assert.equal(Math.round(p.tiempos[1].t), 3000); assert.equal(Math.round(p.tiempos[0].t), 1439);
+  const xs = []; for (const [m, k] of [['10', 0], ['11', 0.2]]) for (let i = 0; i < 3; i++) xs.push(act(`2026-${m}-0${i + 1}T07:00`, { id: `${m}${i}`, nombre: 'Carrera', an: { alt: 2600, blo: [130, 140, 150, 160].map((f) => [2 + k + f * 0.005, f, 170, 0]) } }));
+  const r = an.ritmoAPulso(xs); assert.equal(r.meses.length, 2); assert.equal(Math.round(r.meses[0].ritmo), Math.round(1000 / 2.75)); assert.equal(Math.round(r.meses[1].ritmo), Math.round(1000 / 2.95));
+});
+prueba('analítica: técnica y tierra baja no se mezclan', () => {
+  assert.equal(an.corridas([act('2026-01-01T07:00', { nombre: 'Técnica de carrera' })]).length, 0);
+  assert.equal(an.altitud({ nombre: 'Carrera en Cali' }), 'baja'); assert.equal(an.altitud({ nombre: 'Fondo' }), null);
+});
 
 let mal = 0;
 for (const [n, fn] of casos) { try { await fn(); console.log('ok   ', n); } catch (e) { mal++; console.log('FALLA', n, '\n', e.message); } }

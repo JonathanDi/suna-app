@@ -12,7 +12,7 @@ export function progreso(cont) {
     const todas = D.actividades(); const acts = delGrupo(todas, op.g); const hoy = hoyDia(); const anio = anioDe(hoy);
     const apr = op.m === 'carga' && acts.some((a) => a.carga == null && a.fcMedia) ? '≈' : '';
     const fv = (v, eje) => (op.m === 'tiempo' ? (eje ? `${n(v / 3600, v % 3600 ? 1 : 0)} h` : dur(v, true)) : op.m === 'distancia' ? (op.g === 'nadar' ? `${n(v)}${eje ? '' : ' m'}` : `${n(v / 1000, eje ? 0 : 1)} km`) : `${eje ? '' : apr}${n(v)}`);
-    cont.innerHTML = `<div class="titulo"><h1>Progreso</h1></div><div class="filtros">${segmento('g', { todos: 'Todas', ...GRUPOS }, op.g)}${segmento('m', { tiempo: 'Tiempo', distancia: 'Distancia', carga: 'Carga' }, op.m)}</div>
+    cont.innerHTML = `<div class="filtros">${segmento('g', { todos: 'Todas', ...GRUPOS }, op.g)}${segmento('m', { tiempo: 'Tiempo', distancia: 'Distancia', carga: 'Carga' }, op.m)}</div>
       <div class="rejilla"><section class="bloque a2" data-s="sem"><h2>Últimas 16 semanas</h2></section><section class="bloque" data-s="tot"><h2>Totales</h2></section>
       ${['correr', 'nadar', 'bici'].filter((g) => op.g === 'todos' || op.g === g).map((g) => `<section class="bloque" data-r="${g}"><h2>Marcas en ${GRUPOS[g].toLowerCase()}</h2></section>`).join('')}
       <section class="bloque a3" data-s="forma"><h2>Condición física</h2></section>
@@ -50,6 +50,6 @@ export function progreso(cont) {
       s.insertAdjacentHTML('beforeend', (falta ? `<p class="tenue">Provisional: ${falta === 1 ? 'falta 1 sesión' : `faltan ${falta} sesiones`} por analizar.</p>` : '') + (r.length ? `<ul class="marcas">${r.map((x) => `<li><span>${x.nombre}</span><a href="#/actividad/${x.marcas[0].id}"><b>${dur(x.marcas[0].t)}</b><small>${fDiaAnio(x.marcas[0].dia)}</small></a><small class="otras">${x.marcas.slice(1).map((q) => dur(q.t)).join(' · ')}</small></li>`).join('')}</ul>` : '<p class="tenue">Aún no hay marcas.</p>'));
     });
   };
-  if (!cont.dataset.pro) { cont.dataset.pro = 1; alSegmento(cont, (s, v) => { if (location.hash.startsWith('#/progreso')) { op[s] = v; const y = scrollY; pintar(); scrollTo(0, y); } }); }
+  if (!cont.dataset.pro) { cont.dataset.pro = 1; alSegmento(cont, (s, v) => { if (location.hash.startsWith('#/analitica/volumen')) { op[s] = v; const y = scrollY; pintar(); scrollTo(0, y); } }); }
   pintar();
 }

@@ -1,4 +1,5 @@
 // Convierte las respuestas de texto del servidor de Coros en datos. Separado de la red para poder probarlo.
+import { VERSION_SERIE } from '../js/procesar.js';
 import { desdeCoros, nombreBonito } from '../js/deportes.js';
 
 const texto = (s) => { try { const j = JSON.parse(s); return typeof j === 'string' ? j : s; } catch { return s; } };
@@ -64,5 +65,5 @@ export function leerPulso(crudo) {
 /** Une lo que dice la lista, el FIT y el resumen de Coros. El FIT manda en medidas; la lista, en nombre e identidad. */
 export function unir(basico, fit, extra) {
   const { inicio, ...r } = fit;
-  return { ...basico, ...r, deporte: basico.deporte, tipoCoros: basico.tipoCoros, inicio: basico.inicio, fcMedia: extra.fcMedia ?? basico.fcMedia ?? r.fcMedia, ...extra, detalle: 1 };
+  return { ...basico, ...r, deporte: basico.deporte, tipoCoros: basico.tipoCoros, inicio: basico.inicio, fcMedia: extra.fcMedia ?? basico.fcMedia ?? r.fcMedia, ...extra, detalle: VERSION_SERIE };
 }

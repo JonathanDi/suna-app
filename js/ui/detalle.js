@@ -1,7 +1,7 @@
 import * as D from '../datos.js';
 import { deporte, DEPORTES } from '../deportes.js';
 import { decodificar } from '../procesar.js';
-import { parecida, tiempoRitmo, diaDe, equipoDe, zonas, distanciaCorregida, logros } from '../calculos.js';
+import { parecida, tiempoRitmo, diaDe, equipoDe, zonas, logros } from '../calculos.js';
 import { esc, nodo, icono, iconoDep, dist, dur, ritmo, cuando, n, fDia, hoja, aviso, datosForm, confirmar } from './base.js';
 import { crearMapa } from './mapa.js';
 import { lineas, tiraLargos } from './graficas.js';
@@ -13,10 +13,10 @@ const ESF = ['', 'Muy suave', 'Suave', 'Suave', 'Moderado', 'Moderado', 'Algo du
 export async function detalle(cont, id) {
   const a = D.actividad(id); const acts = D.actividades();
   if (!a) { cont.innerHTML = '<p class="vacio">Esta actividad no existe o está oculta.</p>'; return; }
-  const g = deporte(a.deporte).grupo; const eq = equipoDe(a, D.equipo()); const L = logros(a, acts); const corr = distanciaCorregida(a);
+  const g = deporte(a.deporte).grupo; const eq = equipoDe(a, D.equipo()); const L = logros(a, acts);
   const datos = (xs) => xs.filter((x) => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const clave = datos([
-    ['Pulso medio', a.fcMedia && `${a.fcMedia} lpm`], ['Pulso máximo', a.fcMax && `${a.fcMax} lpm`], ['Carga', a.carga && n(a.carga)], ['Desnivel', a.subida != null && a.linea && `${n(a.subida)} m`], ['Calorías', a.kcal && n(a.kcal)],
+    ['Pulso medio', a.fcMedia && `${a.fcMedia} lpm`], ['Pulso máximo', a.fcMax && `${a.fcMax} lpm`], ['Carga', a.carga && n(a.carga)], ['Desnivel', a.subida != null && (a.linea || a.fuente === 'strava') && `${n(a.subida)} m`], ['Calorías', a.kcal && n(a.kcal)],
     ['Esfuerzo', a.esfuerzo && `${ESF[a.esfuerzo]} (${a.esfuerzo}/10)`], ['Equipo', eq && esc(eq.nombre)],
   ]);
   const mas = datos([
@@ -29,12 +29,12 @@ export async function detalle(cont, id) {
     <div class="acciones tres"><button class="btn" data-a="compartir">${icono('compartir')} Compartir</button><button class="btn sec" data-a="foto">${icono('foto')} Foto</button><button class="btn sec" data-a="editar">${icono('editar')} Editar</button><input type="file" accept="image/*" multiple hidden></div>
     ${a.nota ? `<p class="nota grande">${esc(a.nota)}</p>` : ''}
     ${a.esfuerzo ? '' : `<section class="bloque sentir"><h2>¿Cómo te sentiste?</h2><div class="cinco">${[[2, 'Suave'], [4, 'Moderado'], [6, 'Algo duro'], [8, 'Muy duro'], [10, 'Máximo']].map(([v, t]) => `<button type="button" data-esf="${v}">${t}</button>`).join('')}</div></section>`}
-    ${corr ? `<div class="franja"><p>El reloj ${[a.dobles && `no contó ${a.dobles} ${a.dobles > 1 ? 'giros' : 'giro'}`, a.falsos && `contó ${a.falsos} de más`].filter(Boolean).join(' y ')}. ${a.distanciaReloj ? `Ya está corregida (el reloj marcó ${n(a.distanciaReloj)} m).` : `Nadaste cerca de ${n(corr)} m${a.activo ? `, a ${ritmo(corr, a.activo, a.deporte).v} /100 m` : ''}.`}</p><button class="btn sec" data-a="corregir">${a.distanciaReloj ? 'Volver a la del reloj' : `Corregir a ${n(corr)} m`}</button></div>` : ''}
+    ${franjaLimpieza(a)}
     <div class="fotos">${(a.fotos || []).map((f) => `<button type="button" class="foto" data-foto="${esc(f)}" aria-label="Ver foto"></button>`).join('')}</div>
     <div class="cols"><div data-mapa></div><div class="col-r">
     ${clave || mas ? `<section class="bloque">${clave ? `<dl class="datos">${clave}</dl>` : ''}${mas ? `<details${innerWidth >= 1000 ? ' open' : ''}><summary>Más datos</summary><dl class="datos">${mas}</dl></details>` : ''}</section>` : ''}
     ${Object.values(a.mejores || {}).some((t) => t <= a.duracion * 1.02) ? `<section class="bloque"><h2>Mejores tramos de esta sesión</h2><ul class="tramos">${Object.entries(a.mejores).filter(([, t]) => t <= a.duracion * 1.02).map(([k, t]) => { const p = L.find((x) => x.nombre === k)?.puesto; return `<li><span>${k}</span><b>${dur(t)}</b>${p ? `<em>${NOMBRE_PUESTO[p]}</em>` : ''}</li>`; }).join('')}</ul></section>` : ''}<div data-lado></div></div>
-    <div data-serie>${a.detalle ? '<p class="tenue">Cargando gráficas…</p>' : a.fuente === 'coros' ? '<p class="tenue">El detalle (ruta, gráficas y parciales) aún no ha llegado de Coros. Coros entrega hasta 50 archivos al día, así que el historial se completa en varios días.</p>' : ''}</div></div></article>`;
+    <div data-serie>${a.detalle ? '<p class="tenue">Cargando gráficas…</p>' : a.fuente === 'strava' ? '<p class="tenue">Importada de Strava: solo trae fecha, tiempo, distancia y desnivel.</p>' : a.fuente === 'coros' ? '<p class="tenue">El detalle (ruta, gráficas y parciales) aún no ha llegado de Coros. Coros entrega hasta 50 archivos al día, así que el historial se completa en varios días.</p>' : ''}</div></div></article>`;
   cargarFotos(cont);
   cont.querySelector('[data-volver]').onclick = (e) => { if (history.length > 1 && document.referrer !== '' || history.state?.interno) { e.preventDefault(); history.back(); } };
   cont.querySelector('.cinco')?.addEventListener('click', async (e) => {
@@ -47,7 +47,7 @@ export async function detalle(cont, id) {
   const entrada = cont.querySelector('input[type=file]');
   cont.querySelector('.acciones').addEventListener('click', (e) => { const q = e.target.closest('[data-a]')?.dataset.a; if (q === 'compartir') abrirCompartir(a); if (q === 'foto') entrada.click(); if (q === 'editar') editarActividad(a); });
   entrada.onchange = async () => { try { for (const f of entrada.files) await D.agregarFoto(a.id, await reducir(f)); aviso('Foto agregada'); } catch (e) { aviso(e.message, true); } };
-  cont.querySelector('[data-a=corregir]')?.addEventListener('click', () => D.editar(a.id, { distancia: a.distanciaReloj ? null : corr }));
+  cont.querySelectorAll('[data-lim]').forEach((b) => { b.onclick = () => D.editar(a.id, { reloj: { limpiar: false }, corregir: { limpiar: null }, bien: { revisado: true }, sumar: { distancia: a.distancia + a.piscina, revisado: true } }[b.dataset.lim]); });
   cont.querySelectorAll('.fotos .foto').forEach((b) => { b.onclick = async () => { const h = hoja('Foto', `<img class="foto-grande" src="${await D.urlFoto(b.dataset.foto)}" alt=""><div class="acciones"><button class="btn peligro" data-q>Quitar foto</button></div>`, { ancha: true }); h.el.querySelector('[data-q]').onclick = async () => { await D.editar(a.id, { fotos: a.fotos.filter((f) => f !== b.dataset.foto) }); h.cerrar(); }; }; });
 
   let mapa = null;
@@ -60,14 +60,20 @@ export async function detalle(cont, id) {
   zona.replaceChildren(...partes.filter((p) => !p.dataset.r)); cont.querySelector('[data-lado]').replaceChildren(...partes.filter((p) => p.dataset.r));
 }
 
+/** Lo que la limpieza hizo o duda de esta sesión, siempre con la opción de revertirlo. */
+function franjaLimpieza(a) {
+  const L = a.limpieza || []; if (!L.length) return '';
+  const giros = L.find((x) => x.tipo === 'giros' && x.estado === 'corregido'); const deja = a.ajuste && !giros && L.some((x) => x.texto.startsWith('Dejaste')); const duda = L.some((x) => x.estado === 'revisar') && !deja;
+  return `<div class="franja"><h2>Limpieza de datos</h2>${L.map((x) => `<p>${esc(x.texto)}</p>`).join('')}<div class="acciones">${giros ? `<button class="btn sec" data-lim="reloj">Usar los ${n(a.distanciaReloj)} m del reloj</button>` : ''}${deja ? `<button class="btn sec" data-lim="corregir">Corregir a ${n(a.distancia + a.piscina * a.ajuste)} m</button>` : ''}${duda && a.duda && a.piscina ? `<button class="btn sec" data-lim="sumar">Sumar un largo</button>` : ''}${duda ? '<button class="btn sec" data-lim="bien">Está bien así</button>' : ''}</div></div>`;
+}
+
 /** Una frase que compara con la sesión anterior parecida. Sin colores: ir más lento puede ser el plan. */
 function frente(a, acts) {
   const b = parecida(a, acts); if (!b) return '';
   const med = deporte(a.deporte).medida; const x = [];
-  // Con giros no vistos claros (y ninguno de más) compara con la distancia corregida, marcada con ≈
-  const ap = (q) => q.dobles && !q.falsos && q.distanciaReloj == null && distanciaCorregida(q); const v = (q) => (ap(q) || q.distancia) / tiempoRitmo(q); const signo = ap(a) || ap(b) ? '≈' : '';
-  if (med === 'velocidad') { const d = (v(a) - v(b)) * 3.6; x.push(Math.abs(d) < 0.2 ? 'misma velocidad' : `${n(Math.abs(d), 1)} km/h más ${d > 0 ? 'rápido' : 'lento'}`); } else if (med) { const k = med === 'ritmo100' ? 100 : 1000; const d = Math.round(k / v(a)) - Math.round(k / v(b)); x.push(Math.abs(d) < 2 ? 'mismo ritmo' : `${signo}${Math.abs(d)} s/${k === 100 ? '100 m' : 'km'} más ${d < 0 ? 'rápido' : 'lento'}`); }
-  if (a.fcMedia && b.fcMedia) { const d = a.fcMedia - b.fcMedia; x.push(Math.abs(d) < 3 ? 'pulso parecido' : `${Math.abs(d)} lpm ${d > 0 ? 'más' : 'menos'}`); }
+  const v = (q) => q.distancia / tiempoRitmo(q);
+  if (med === 'velocidad') { const d = (v(a) - v(b)) * 3.6; x.push(Math.abs(d) < 0.2 ? 'misma velocidad' : `${n(Math.abs(d), 1)} km/h más ${d > 0 ? 'rápido' : 'lento'}`); } else if (med) { const k = med === 'ritmo100' ? 100 : 1000; const d = Math.round(k / v(a)) - Math.round(k / v(b)); x.push(Math.abs(d) < 2 ? 'mismo ritmo' : `${Math.abs(d)} s/${k === 100 ? '100 m' : 'km'} más ${d < 0 ? 'rápido' : 'lento'}`); }
+  if (a.fcMedia && b.fcMedia && !a.pulsoDudoso && !b.pulsoDudoso) { const d = a.fcMedia - b.fcMedia; x.push(Math.abs(d) < 3 ? 'pulso parecido' : `${Math.abs(d)} lpm ${d > 0 ? 'más' : 'menos'}`); }
   return x.length ? `<p class="frente">Frente a la <a href="#/actividad/${b.id}">sesión parecida del ${fDia(diaDe(b))}</a>: ${x.join(' y ')}.</p>` : '';
 }
 
@@ -112,7 +118,7 @@ function tablasDe(a, s) {
       return `<tr class="${q.d ? '' : 'pausa'}"><td>${i + 1}</td><td>${q.d ? ap + dist(q.d, a.deporte) : 'Descanso'}</td><td>${dur(q.t)}</td><td>${r ? `${ap}${r.v} ${r.u}` : ''}</td><td>${q.fc || '–'}</td></tr>`; })));
   if (s.largos) {
     const max = Math.max(...s.largos.filter((l) => !l.e && l.t).map((l) => 1 / l.t)); let k = 0;
-    const ts = s.largos.filter((l) => l.t && !l.e).map((l) => l.t); const caja = nodo(`<section class="bloque"><h2>Largos</h2><p class="tenue">${s.largos.filter((l) => l.t).length} largos${a.ajuste ? ` según el reloj (≈${s.largos.filter((l) => l.t).length + a.ajuste})` : ''}. Más rápido ${n(Math.min(...ts), 1)} s, más lento ${n(Math.max(...ts), 1)} s.</p>${a.tira ? tiraLargos(a.tira, 600, 70) : ''}<details><summary>Ver largo por largo</summary></details></section>`);
+    const ts = s.largos.filter((l) => l.t && !l.e).map((l) => l.t); const caja = nodo(`<section class="bloque"><h2>Largos</h2><p class="tenue">${s.largos.filter((l) => l.t).length} largos${a.ajuste ? ` según el reloj (${s.largos.filter((l) => l.t).length + a.ajuste} reales)` : ''}. Más rápido ${n(Math.min(...ts), 1)} s, más lento ${n(Math.max(...ts), 1)} s.</p>${a.tira ? tiraLargos(a.tira, 600, 70) : ''}<details><summary>Ver largo por largo</summary></details></section>`);
     const tl = tb('Largos', ['#', 'Tiempo', '', 'Brazadas', 'SWOLF'], s.largos.map((l) => (l.p ? `<tr class="pausa"><td></td><td>${dur(l.p)}</td><td colspan="3">Descanso</td></tr>` : `<tr class="${l.e ? 'raro' : ''}"><td>${++k}</td><td><b>${n(l.t, 1)} s</b></td><td class="t-b"><i style="width:${l.e === 'falso' ? 0 : Math.min(100, (1 / l.t / max) * 100)}%"></i></td><td>${l.b ?? '–'}</td><td>${l.e === 'doble' ? 'Giro no visto' : l.e === 'falso' ? 'Giro de más' : l.b ? Math.round(l.t + l.b) : '–'}</td></tr>`)), 'parc'); tl.querySelector('h2').remove(); caja.querySelector('details').append(...tl.childNodes); out.push(caja);
   }
   return out;
@@ -150,7 +156,7 @@ export function editarActividad(a) {
         const id = await D.crear({ ...r, ...(equipo !== undefined ? { equipo } : {}), inicio: t.getTime() / 1000, tz: -t.getTimezoneOffset(), duracion, total: duracion, distancia: d, fcMedia: Number(v.fcMedia) || null });
         h.cerrar(); location.hash = `#/actividad/${id}`;
       } else {
-        if (d !== a.distancia) c.distancia = d === a.distanciaReloj ? null : d;
+        if (d !== a.distancia) { if (d === a.distanciaReloj) { c.distancia = null; c.limpiar = false; } else c.distancia = d; }
         await D.editar(a.id, c); h.cerrar(); aviso('Guardado');
       }
     } catch (x) { aviso(x.message, true); }

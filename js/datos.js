@@ -2,6 +2,7 @@
 // (títulos, notas, fotos, objetivos, equipo) vive en cuaderno.json. Así nunca chocan.
 import { crearRepo, Conflicto } from './repo.js';
 import { fusionar } from './calculos.js';
+import { limpiarActividad, sinDuplicados } from './limpieza.js';
 
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
 export const AJUSTES = { zonas: [120, 138, 156, 172], tema: 'auto', nombre: '' };
@@ -48,17 +49,21 @@ export function actividades() {
   const extras = vivos('extras');
   // Una importada que ya llegó por Coros (mismo inicio ±2 min) no se duplica
   const inicios = base.map((a) => a.inicio);
-  const todas = [...base, ...extras.filter((x) => !inicios.some((i) => Math.abs(i - x.inicio) < 120))];
+  const juntas = [...base, ...extras.filter((x) => !inicios.some((i) => Math.abs(i - x.inicio) < 120))];
+  const fuera = sinDuplicados(juntas.filter((a) => !cuaderno.ediciones[a.id]?.oculta)); repetidas = fuera.size;
+  const todas = juntas.filter((a) => !fuera.has(a.id));
   cache = todas.map((a) => {
     const e = cuaderno.ediciones[a.id];
-    if (!e) return a;
-    const { u, ...c } = e; const r = { ...a };
+    if (!e) return limpiarActividad(a);
+    const { u, limpiar, revisado, ...c } = e; const r = limpiarActividad(a, e);
     for (const k of Object.keys(c)) if (c[k] !== undefined && !(c[k] === null && k !== 'equipo')) r[k] = c[k];
     if (c.distancia != null) r.distanciaReloj = a.distancia;
     return r;
   }).filter((a) => !a.oculta).sort((x, y) => y.inicio - x.inicio);
   return cache;
 }
+let repetidas = 0;
+export const duplicadas = () => { actividades(); return repetidas; };
 export const actividad = (id) => actividades().find((a) => a.id === id);
 export const ocultas = () => [...base, ...vivos('extras')].filter((a) => cuaderno.ediciones[a.id]?.oculta);
 export const objetivos = () => vivos('objetivos');
@@ -83,7 +88,7 @@ export async function crear(resumen, serie) {
   const id = nuevoId();
   if (serie) await poner('pendientes', `series/${id}.json`, JSON.stringify(serie));
   const { id: _, ...r } = resumen;
-  await anotar('extras', id, { fuente: 'manual', ...r, ...(serie ? { detalle: 1 } : {}) });
+  await anotar('extras', id, { fuente: 'manual', ...r, ...(serie ? { detalle: serie.v } : {}) });
   return id;
 }
 export async function agregarFoto(id, blob) {
@@ -147,7 +152,7 @@ async function ciclo() {
       const archivos = [{ ruta: 'cuaderno.json', contenido: JSON.stringify({ app: 'suna', datos: cuaderno }) }];
       for (const p of pend) archivos.push({ ruta: p, contenido: await leer('pendientes', p) });
       try { nueva = await repo.guardar(archivos, `cuaderno: ${/iPhone|Android|Mobi/.test(navigator.userAgent) ? 'celular' : 'pc'}`, cabeza); } catch (e) { if (e instanceof Conflicto && intento < 4) continue; throw e; }
-      for (const x of archivos.slice(1)) { await poner('archivos', x.ruta, { version: x.ruta.startsWith('series') ? 'v1' : '', datos: x.contenido }); await quitar('pendientes', x.ruta); }
+      for (const x of archivos.slice(1)) { await poner('archivos', x.ruta, { version: x.ruta.startsWith('series') ? `v${JSON.parse(x.contenido).v}` : '', datos: x.contenido }); await quitar('pendientes', x.ruta); }
       remoto = structuredClone(cuaderno);
     }
     config.cabeza = nueva; config.cuadernoRemoto = remoto;

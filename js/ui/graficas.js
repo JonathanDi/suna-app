@@ -81,3 +81,40 @@ export function tiraLargos(t, w = 320, h = 90) {
 }
 export const leyenda = (xs) => `<div class="leyenda">${xs.map(([c, t]) => `<span><i class="${c}"></i>${esc(t)}</span>`).join('')}</div>`;
 export const tabla = (cab, filas, resumen = 'Ver como tabla') => `<details class="tabla-alt"><summary>${resumen}</summary><div class="rodar"><table><thead><tr>${cab.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${filas.map((f) => `<tr>${f.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+
+/**
+ * Nube de puntos. pts: [{x, y, clase, titulo, id}] (hueco: true = punto sin relleno). op: {fx, fy, invertir, recta, etiqueta, nx, ny}
+ * Tocar cerca de un punto lo describe; Enter o tocarlo de nuevo abre la actividad.
+ */
+export function puntos(pts, op) {
+  const el = nodo(`<div class="graf nube" role="img" aria-label="${esc(op.etiqueta || '')}"><svg></svg><div class="globo" hidden></div></div>`);
+  const svg = el.querySelector('svg'); const globo = el.querySelector('.globo'); const H = op.alto || 220; const M = { a: op.ny ? 24 : 12, d: 12, b: op.ny ? 38 : 24, i: op.margen || 48 };
+  const lim = (k) => { const v = pts.map((p) => p[k]); let a = Math.min(...v); let b = Math.max(...v); if (a === b) { a -= 1; b += 1; } const m = (b - a) * 0.05; return [a - m, b + m]; };
+  const [x0_, x1] = lim('x'); const x0 = op.min0 ? Math.max(0, x0_) : x0_; const [y0, y1] = lim('y'); const ty = op.pasoY || paso(y1 - y0, 4); let W = 0; let sel = null;
+  const X = (x) => M.i + ((x - x0) / (x1 - x0)) * (W - M.i - M.d); const Y = (y) => { const k = (y - y0) / (y1 - y0); return M.a + (op.invertir ? k : 1 - k) * (H - M.a - M.b); };
+  function pintar() {
+    const w = el.clientWidth; if (!w || w === W) return; W = w; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = `${H}px`; let h = '';
+    for (let y = Math.ceil(y0 / ty) * ty; y <= y1; y += ty) h += `<line class="reja" x1="${M.i}" x2="${W - M.d}" y1="${Y(y)}" y2="${Y(y)}"/><text x="${M.i - 6}" y="${Y(y) + 4}" text-anchor="end">${esc(op.fy(y, true))}</text>`;
+    const k = Math.max(2, Math.min(5, Math.floor((W - M.i) / 100))); for (let i = 0; i <= k; i++) { const x = x0 + ((x1 - x0) * i) / k; h += `<text x="${X(x)}" y="${H - (op.ny ? 20 : 5)}" text-anchor="${i === 0 ? 'start' : i === k ? 'end' : 'middle'}">${esc(op.fx(x, true))}</text>`; }
+    if (op.ny) h += `<text x="0" y="11">${esc(op.ny)}</text>`;
+    if (op.ny) h += `<text x="${(M.i + W) / 2}" y="${H - 4}" text-anchor="middle">${esc(op.nx)}</text>`;
+    if (op.recta) { const a = Math.max(y0, Math.min(y1, op.recta(x0))); const b = Math.max(y0, Math.min(y1, op.recta(x1))); h += `<line class="tend" x1="${X(x0)}" x2="${X(x1)}" y1="${Y(a)}" y2="${Y(b)}"/>`; }
+    h += pts.map((p) => `<circle class="pto ${p.clase || ''}${p.hueco ? ' hueco' : ''}" cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4.5"/>`).join('');
+    svg.innerHTML = `${h}<circle class="aro" r="8" hidden></circle>`;
+  }
+  new ResizeObserver(pintar).observe(el);
+  function ver(e) {
+    const r = svg.getBoundingClientRect(); const mx = e.clientX - r.left; const my = e.clientY - r.top; let m = null; let dm = 900;
+    for (const p of pts) { const d = (X(p.x) - mx) ** 2 + (Y(p.y) - my) ** 2; if (d < dm) { dm = d; m = p; } }
+    const aro = svg.querySelector('.aro'); if (!m) { globo.hidden = true; aro?.setAttribute('hidden', ''); return null; }
+    aro.removeAttribute('hidden'); aro.setAttribute('cx', X(m.x)); aro.setAttribute('cy', Y(m.y)); globo.hidden = false;
+    globo.innerHTML = `<b>${esc(m.titulo)}</b><span>${op.ny ? `${esc(op.ny)} ` : ''}<strong>${esc(op.fy(m.y))}</strong></span>${op.ny ? `<span>${esc(op.nx)} <strong>${esc(op.fx(m.x))}</strong></span>` : ''}`;
+    globo.style.left = `${Math.max(0, Math.min(W - globo.offsetWidth, X(m.x) - globo.offsetWidth / 2))}px`; return m;
+  }
+  el.addEventListener('pointermove', ver); el.addEventListener('click', (e) => { const m = ver(e); if (m && m === sel && m.id) location.hash = `#/actividad/${m.id}`; sel = m; });
+  el.addEventListener('pointerleave', () => { globo.hidden = true; svg.querySelector('.aro')?.setAttribute('hidden', ''); });
+  return el;
+}
+
+/** Barras horizontales con su cifra al lado (no necesita globo). filas: [[nombre, valor, texto, clase]] */
+export const barrasH = (filas, max = Math.max(...filas.map((f) => f[1]), 1)) => `<ul class="barh">${filas.map(([k, v, t, c]) => `<li><span>${esc(k)}</span><div><i class="${c || 'c-tinta'}" style="width:${Math.max(v ? 1 : 0, (v / max) * 100).toFixed(1)}%"></i></div><b>${esc(t)}</b></li>`).join('')}</ul>`;
