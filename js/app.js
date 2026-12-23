@@ -30,18 +30,26 @@ boton.onclick = () => { if (['apagado', 'prueba'].includes(D.sync.estado)) locat
 document.getElementById('nuevo').onclick = () => editarActividad(null);
 
 // Regreso de Coros: ?code=…&state=… Se quita de la dirección enseguida y se entrega al workflow, que es quien puede usarlo.
-const regreso = new URLSearchParams(location.search);
-if (regreso.has('state')) history.replaceState(null, '', `${location.pathname}#/ajustes`);
-
-await D.iniciar(); tema(); estado(); pintar();
-if (regreso.has('state')) {
-  if (!regreso.get('code')) aviso('Coros no dio la autorización. Puedes intentarlo de nuevo.', true);
-  else if (!D.configuracion().repo) aviso('Suna no está conectada a tu repositorio en este navegador. Abre el enlace desde el mismo navegador donde la configuraste.', true);
-  else { aviso('Coros autorizó. Trayendo tus entrenamientos…'); D.pedirCoros('canjear', { codigo: regreso.get('code'), estado: regreso.get('state') }).then(() => aviso('Coros quedó conectado'), (e) => aviso(e.message, true)); }
+// Si aquí aún no está conectado el repositorio, espera en esta pestaña hasta que lo esté.
+const vuelta = new URLSearchParams(location.search);
+if (vuelta.has('state')) {
+  sessionStorage.setItem('regreso', JSON.stringify({ codigo: vuelta.get('code'), estado: vuelta.get('state') }));
+  history.replaceState(null, '', `${location.pathname}#/ajustes`);
 }
+function terminarCoros() {
+  const r = JSON.parse(sessionStorage.getItem('regreso') || 'null'); if (!r) return;
+  if (!r.codigo) { sessionStorage.removeItem('regreso'); aviso('Coros no dio la autorización. Puedes intentarlo de nuevo.', true); return; }
+  if (!D.configuracion().repo) { aviso('Coros autorizó. Conecta ahora tu repositorio en esta misma página para terminar.'); return; }
+  sessionStorage.removeItem('regreso');
+  aviso('Coros autorizó. Trayendo tus entrenamientos…');
+  D.pedirCoros('canjear', r).then(() => aviso('Coros quedó conectado'), (e) => aviso(e.message, true));
+}
+
+await D.iniciar(); tema(); estado(); pintar(); terminarCoros();
 addEventListener('hashchange', () => { history.replaceState({ interno: true }, ''); pintar(); });
 D.alCambiar((q) => {
   estado(); tema();
+  if (q === 'sync' && D.sync.estado === 'listo' && !D.sync.coros && sessionStorage.getItem('regreso')) terminarCoros();
   // No se redibuja mientras hay un formulario abierto o escribiendo: se perdería lo escrito
   if (q === 'sync' && (location.hash !== '#/ajustes' || document.querySelector('[name=token]')?.value)) return;
   if (location.hash !== '#/importar' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) pintar(true);
