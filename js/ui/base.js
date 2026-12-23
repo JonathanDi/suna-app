@@ -65,7 +65,9 @@ export function hoja(titulo, cuerpo, { ancha = false, alCerrar } = {}) {
     const p = nodo('<div class="descartar" role="alert"><b>¿Descartar los cambios?</b><button type="button" class="btn sec" data-no>Seguir editando</button><button type="button" class="btn peligro" data-si>Descartar</button></div>');
     d.append(p); p.querySelector('[data-no]').onclick = () => p.remove(); p.querySelector('[data-si]').onclick = cerrar; p.querySelector('[data-no]').focus();
   };
+  c.addEventListener('invalid', (e) => { const p = e.target.closest('details'); if (p) p.open = true; }, true);   // un dato inválido plegado bloquearía Guardar sin explicación
   c.addEventListener('input', (e) => { if (e.target.closest('.form')) sucio = true; });
+  d.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); intentar(); } });   // Chrome deja de respetar 'cancel' tras varios Esc
   d.addEventListener('cancel', (e) => { if (e.target !== d) return; e.preventDefault(); intentar(); });
   d.addEventListener('close', () => { document.getElementById('avisos').append(...d.querySelectorAll('.aviso')); d.remove(); if (origen?.isConnected) origen.focus({ preventScroll: true }); alCerrar?.(); });
   d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-cerrar]')) intentar(); });

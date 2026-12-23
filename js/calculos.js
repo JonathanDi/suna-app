@@ -106,11 +106,16 @@ export function records(todas, grupo) {
 /** Sesiones del deporte que aún esperan su detalle de Coros (y por eso pueden cambiar las marcas). */
 export const sinAnalizar = (acts, grupo, antesDe = Infinity) => delGrupo(acts, grupo).filter((a) => a.fuente === 'coros' && !a.detalle && a.distancia && a.deporte !== 'aguas' && (a.intentos || 0) < 4 && a.inicio < antesDe).length;
 
-/** Sesión anterior comparable: mismo deporte y distancia parecida (±10 %); si alguna se llama igual, esa. */
+/**
+ * Sesión anterior comparable: mismo deporte (carrera, piscina o bici), 10 min o más y distancia parecida (±10 %).
+ * Prefiere la que se llama igual. Dos entrenos con nombre propio distinto ("resistencia" y "recuperación") no se comparan.
+ */
+const generico = (a) => /^[^\d(]*?( en .+)?$/.test(a.nombre) && a.nombre.replace(/ en .+$/, '').trim().split(' ').length === 1;
+const comparable = (a) => ['correr', 'piscina', 'bici'].includes(a.deporte) && a.distancia && a.duracion >= 600 && !(a.deporte === 'correr' && a.duracion / (a.distancia / 1000) > 540);
 export function parecida(a, acts) {
-  if (!a.distancia) return null;
-  const xs = acts.filter((b) => b.deporte === a.deporte && b.inicio < a.inicio && b.distancia && Math.abs(b.distancia / a.distancia - 1) <= 0.1).sort((x, y) => y.inicio - x.inicio);
-  return xs.find((b) => b.nombre === a.nombre) || xs[0] || null;
+  if (!comparable(a)) return null;
+  const xs = acts.filter((b) => b.deporte === a.deporte && b.inicio < a.inicio && comparable(b) && Math.abs(b.distancia / a.distancia - 1) <= 0.1).sort((x, y) => y.inicio - x.inicio);
+  return xs.find((b) => b.nombre === a.nombre) || (generico(a) && xs.find(generico)) || null;
 }
 
 /** Puesto (1–3) que ocupó cada esfuerzo entre todas las actividades HASTA esa fecha. */

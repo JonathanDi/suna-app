@@ -33,7 +33,7 @@ export async function detalle(cont, id) {
     <div class="fotos">${(a.fotos || []).map((f) => `<button type="button" class="foto" data-foto="${esc(f)}" aria-label="Ver foto"></button>`).join('')}</div>
     <div class="cols"><div data-mapa></div><div class="col-r">
     ${clave || mas ? `<section class="bloque">${clave ? `<dl class="datos">${clave}</dl>` : ''}${mas ? `<details${innerWidth >= 1000 ? ' open' : ''}><summary>Más datos</summary><dl class="datos">${mas}</dl></details>` : ''}</section>` : ''}
-    ${a.mejores ? `<section class="bloque"><h2>Mejores tramos de esta sesión</h2><ul class="tramos">${Object.entries(a.mejores).filter(([, t]) => t <= a.duracion * 1.02).map(([k, t]) => { const p = L.find((x) => x.nombre === k)?.puesto; return `<li><span>${k}</span><b>${dur(t)}</b>${p ? `<em>${NOMBRE_PUESTO[p]}</em>` : ''}</li>`; }).join('')}</ul></section>` : ''}<div data-lado></div></div>
+    ${Object.values(a.mejores || {}).some((t) => t <= a.duracion * 1.02) ? `<section class="bloque"><h2>Mejores tramos de esta sesión</h2><ul class="tramos">${Object.entries(a.mejores).filter(([, t]) => t <= a.duracion * 1.02).map(([k, t]) => { const p = L.find((x) => x.nombre === k)?.puesto; return `<li><span>${k}</span><b>${dur(t)}</b>${p ? `<em>${NOMBRE_PUESTO[p]}</em>` : ''}</li>`; }).join('')}</ul></section>` : ''}<div data-lado></div></div>
     <div data-serie>${a.detalle ? '<p class="tenue">Cargando gráficas…</p>' : a.fuente === 'coros' ? '<p class="tenue">El detalle (ruta, gráficas y parciales) aún no ha llegado de Coros. Coros entrega hasta 50 archivos al día, así que el historial se completa en varios días.</p>' : ''}</div></div></article>`;
   cargarFotos(cont);
   cont.querySelector('[data-volver]').onclick = (e) => { if (history.length > 1 && document.referrer !== '' || history.state?.interno) { e.preventDefault(); history.back(); } };
@@ -42,7 +42,7 @@ export async function detalle(cont, id) {
     await D.editar(a.id, { esfuerzo: v });
     const h = hoja('Guardado', `<form class="form"><p>${ESF[v]} (${v}/10). Puedes ajustarlo en Editar.</p><label>¿Algo que anotar? (opcional)<textarea name="nota" rows="3" placeholder="Molestias, clima, sensaciones">${esc(a.nota || '')}</textarea></label><div class="acciones"><button class="btn">Guardar nota</button><button type="button" class="btn sec" data-des>Deshacer esfuerzo</button></div></form>`);
     h.el.querySelector('form').onsubmit = async (x) => { x.preventDefault(); await D.editar(a.id, { nota: x.target.nota.value.trim() }); h.cerrar(); };
-    h.el.querySelector('[data-des]').onclick = async () => { await D.editar(a.id, { esfuerzo: null }); h.cerrar(); };
+    h.el.querySelector('[data-des]').onclick = async () => { await D.editar(a.id, { esfuerzo: null, nota: h.el.querySelector('[name=nota]').value.trim() }); h.cerrar(); };
   });
   const entrada = cont.querySelector('input[type=file]');
   cont.querySelector('.acciones').addEventListener('click', (e) => { const q = e.target.closest('[data-a]')?.dataset.a; if (q === 'compartir') abrirCompartir(a); if (q === 'foto') entrada.click(); if (q === 'editar') editarActividad(a); });
@@ -102,14 +102,17 @@ function tablasDe(a, s) {
   if (s.parciales?.length > 1) {
     const v = s.parciales.map((p) => p.d / p.t); const max = Math.max(...v); const bici = deporte(a.deporte).grupo === 'bici';
     let ac = 0;
-    out.push(tb(bici ? 'Cada 5 km' : 'Parciales por km', ['Km', 'Ritmo', '', 'Desnivel', 'Pulso'], s.parciales.map((p, i) => { const r = ritmo(p.d, p.t, a.deporte); ac += p.d; return `<tr><td>${p.d > 0.98 * (bici ? 5000 : 1000) ? n(Math.round(ac / 1000)) : n(ac / 1000, 2)}</td><td><b>${r?.v || dur(p.t)}</b></td><td class="t-b"><i style="width:${(v[i] / max) * 100}%"></i></td><td>${p.alt == null ? '–' : `${p.alt > 0 ? '+' : ''}${n(p.alt)} m`}</td><td>${p.fc || '–'}</td></tr>`; }), 'parc'));
+    out.push(tb(bici ? 'Cada 5 km' : 'Parciales por km', ['Km', deporte(a.deporte).medida === 'velocidad' ? 'Velocidad (km/h)' : 'Ritmo', '', 'Desnivel', 'Pulso'], s.parciales.map((p, i) => { const r = ritmo(p.d, p.t, a.deporte); ac += p.d; return `<tr><td>${p.d > 0.98 * (bici ? 5000 : 1000) ? n(Math.round(ac / 1000)) : n(ac / 1000, 2)}</td><td><b>${r?.v || dur(p.t)}</b></td><td class="t-b"><i style="width:${(v[i] / max) * 100}%"></i></td><td>${p.alt == null ? '–' : `${p.alt > 0 ? '+' : ''}${n(p.alt)} m`}</td><td>${p.fc || '–'}</td></tr>`; }), 'parc'));
   }
   const auto = s.parciales && s.vueltas?.slice(0, -1).every((q) => Math.abs(q.d - 1000) < 5);   // vueltas automáticas de 1 km = parciales
-  if (s.vueltas?.length > 1 && !auto) out.push(tb('Vueltas', ['#', 'Distancia', 'Tiempo', 'Ritmo', 'Pulso'], s.vueltas.map((q, i) => { const r = q.d && !(s.largos && (q.t / q.d) * 100 < 45) ? ritmo(q.d, q.t, a.deporte) : null;   // un ritmo imposible es un largo mal cortado
-      return `<tr class="${q.d ? '' : 'pausa'}"><td>${i + 1}</td><td>${q.d ? dist(q.d, a.deporte) : 'Descanso'}</td><td>${dur(q.t)}</td><td>${r ? `${r.v} ${r.u}` : ''}</td><td>${q.fc || '–'}</td></tr>`; })));
+  if (s.vueltas?.length > 1 && !auto) out.push(tb('Vueltas', ['#', 'Distancia', 'Tiempo', 'Ritmo', 'Pulso'], s.vueltas.map((q0, i) => {
+      // Cada giro no visto dentro de la vuelta suma un largo (≈)
+      const g = q0.d && a.piscina ? s.largos.filter((l) => l.e === 'doble' && l.i >= q0.i - 1 && l.i < q0.i + q0.t - 1).length : 0; const q = g ? { ...q0, d: q0.d + g * a.piscina } : q0; const ap = g ? '≈' : '';
+      const r = q.d && !(s.largos && (q.t / q.d) * 100 < 45) ? ritmo(q.d, q.t, a.deporte) : null;   // un ritmo imposible es un largo mal cortado
+      return `<tr class="${q.d ? '' : 'pausa'}"><td>${i + 1}</td><td>${q.d ? ap + dist(q.d, a.deporte) : 'Descanso'}</td><td>${dur(q.t)}</td><td>${r ? `${ap}${r.v} ${r.u}` : ''}</td><td>${q.fc || '–'}</td></tr>`; })));
   if (s.largos) {
     const max = Math.max(...s.largos.filter((l) => !l.e && l.t).map((l) => 1 / l.t)); let k = 0;
-    const ts = s.largos.filter((l) => l.t && !l.e).map((l) => l.t); const caja = nodo(`<section class="bloque"><h2>Largos</h2><p class="tenue">${s.largos.filter((l) => l.t).length} largos. Más rápido ${n(Math.min(...ts), 1)} s, más lento ${n(Math.max(...ts), 1)} s.</p>${a.tira ? tiraLargos(a.tira, 600, 70) : ''}<details><summary>Ver largo por largo</summary></details></section>`);
+    const ts = s.largos.filter((l) => l.t && !l.e).map((l) => l.t); const caja = nodo(`<section class="bloque"><h2>Largos</h2><p class="tenue">${s.largos.filter((l) => l.t).length} largos${a.ajuste ? ` según el reloj (≈${s.largos.filter((l) => l.t).length + a.ajuste})` : ''}. Más rápido ${n(Math.min(...ts), 1)} s, más lento ${n(Math.max(...ts), 1)} s.</p>${a.tira ? tiraLargos(a.tira, 600, 70) : ''}<details><summary>Ver largo por largo</summary></details></section>`);
     const tl = tb('Largos', ['#', 'Tiempo', '', 'Brazadas', 'SWOLF'], s.largos.map((l) => (l.p ? `<tr class="pausa"><td></td><td>${dur(l.p)}</td><td colspan="3">Descanso</td></tr>` : `<tr class="${l.e ? 'raro' : ''}"><td>${++k}</td><td><b>${n(l.t, 1)} s</b></td><td class="t-b"><i style="width:${l.e === 'falso' ? 0 : Math.min(100, (1 / l.t / max) * 100)}%"></i></td><td>${l.b ?? '–'}</td><td>${l.e === 'doble' ? 'Giro no visto' : l.e === 'falso' ? 'Giro de más' : l.b ? Math.round(l.t + l.b) : '–'}</td></tr>`)), 'parc'); tl.querySelector('h2').remove(); caja.querySelector('details').append(...tl.childNodes); out.push(caja);
   }
   return out;

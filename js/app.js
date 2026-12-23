@@ -4,7 +4,7 @@ import { inicio } from './ui/inicio.js';
 import { lista, registro, dia } from './ui/lista.js';
 import { detalle, editarActividad } from './ui/detalle.js';
 import { progreso } from './ui/progreso.js';
-import { mas, objetivos, equipo, mapa, importar, ajustes } from './ui/mas.js';
+import { mas, objetivos, equipo, mapa, importar, ajustes, refrescarPasos } from './ui/mas.js';
 
 const RUTAS = { '': inicio, actividades: lista, registro, dia, actividad: detalle, progreso, mas, objetivos, equipo, mapa, importar, ajustes };
 const PADRE = { actividades: 'historial', registro: 'historial', actividad: 'historial', dia: 'historial', objetivos: 'mas', equipo: 'mas', mapa: 'mas', importar: 'mas', ajustes: 'mas' };
@@ -57,8 +57,9 @@ D.alCambiar((q) => {
   estado(); tema();
   if (q === 'sync' && D.sync.estado === 'listo' && !D.sync.coros && sessionStorage.getItem('regreso')) terminarCoros();
   // No se redibuja mientras hay un formulario abierto o escribiendo: se perdería lo escrito
-  if (q === 'sync' && (location.hash !== '#/ajustes' || document.querySelector('[name=token]')?.value)) return;
-  if (location.hash !== '#/importar' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) pintar(true);
+  if (q === 'sync') { if (location.hash === '#/ajustes') refrescarPasos(vista); return; }
+  const e = document.activeElement;
+  if (location.hash !== '#/importar' && !(vista.contains(e) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.tagName))) pintar(true);
 });
 D.sincronizarSolo();
 navigator.storage?.persist?.();

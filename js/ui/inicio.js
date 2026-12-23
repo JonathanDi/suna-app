@@ -45,7 +45,7 @@ export function tiraObjetivo(o, acts) {
 /** Compara con el promedio de las 4 semanas previas contando solo hasta este mismo día de la semana. */
 function ritmoSemanal(acts) {
   const hoy = hoyDia(); const l = lunesDe(hoy); const previas = acts.filter((a) => { const d = diaDe(a); return d >= l - 28 && d < l && d - lunesDe(d) <= hoy - l; });
-  return previas.length ? `<p class="tenue">A esta altura de la semana sueles llevar ${dur(sumar(previas, 'tiempo') / 4, true)}.</p>` : '';
+  return previas.length ? `<p class="tenue">Promedio de las 4 semanas previas a esta altura: ${dur(sumar(previas, 'tiempo') / 4, true)}.</p>` : '';
 }
 
 export function inicio(cont) {
@@ -60,6 +60,6 @@ export function inicio(cont) {
     <section class="bloque"><div class="cab"><h2>Objetivos</h2><a href="#/objetivos">${obj.length ? 'Editar' : 'Crear uno'}</a></div>${obj.map((o) => tiraObjetivo(o, acts)).join('') || ''}</section></div>
     <div class="muro"></div></div>`;
   const muro = cont.querySelector('.muro');
-  const pintar = () => { muro.innerHTML = acts.slice(0, limite).map((a) => tarjeta(a, acts)).join('') + (acts.length > limite ? '<button class="btn sec ancho" data-mas>Ver más</button>' : ''); cargarFotos(muro); muro.querySelector('[data-mas]')?.addEventListener('click', () => { limite += 12; pintar(); }); };
+  const pintar = () => { muro.innerHTML = acts.slice(0, limite).map((a) => tarjeta(a, acts)).join('') + (acts.length > limite ? '<button class="btn sec ancho" data-mas>Ver más</button>' : ''); cargarFotos(muro); muro.querySelector('[data-mas]')?.addEventListener('click', () => { const k = limite; limite += 12; pintar(); muro.querySelectorAll('.tarjeta')[k]?.focus({ preventScroll: true }); }); };
   pintar();
 }

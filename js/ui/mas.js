@@ -81,6 +81,17 @@ function enlaceCoros(e) {
   return `<div class="franja"><p>${ok ? 'Inicia sesión en Coros y autoriza. Al terminar volverás a Suna.' : `Coros envió un enlace a un sitio que no reconozco (${esc(u?.host || 'dirección no válida')}). No lo abras sin comprobarlo.`}</p>${ok ? `<a class="btn" href="${esc(e.enlace)}">Autorizar en Coros</a>` : ''}</div>`;
 }
 
+/** Al cambiar la sincronización solo se renuevan los dos pasos: el resto de la pantalla (zonas a medio escribir, foco) no se toca. */
+export function refrescarPasos(vista) {
+  const t = document.createElement('div'); ajustes(t);
+  const viejos = vista.querySelectorAll('.paso'); const nuevos = t.querySelectorAll('.paso');
+  viejos.forEach((v, i) => {
+    if (v.isEqualNode(nuevos[i]) || (i === 0 && v.classList.contains('listo') === nuevos[0].classList.contains('listo'))) return;
+    const foco = v.contains(document.activeElement); v.replaceWith(nuevos[i]);
+    if (foco) { nuevos[i].tabIndex = -1; nuevos[i].focus({ preventScroll: true }); }
+  });
+}
+
 export function ajustes(cont) {
   const c = D.configuracion(); const e = D.estadoCoros(); const z = D.ajuste('zonas'); const oc = D.ocultas();
   const activa = e.conexion === 'activa'; const enlace = enlaceCoros(e); const espera = D.sync.coros;
@@ -95,15 +106,14 @@ export function ajustes(cont) {
     <section class="bloque"><h2>Apariencia</h2>${segmento('tema', { auto: 'Automático', claro: 'Claro', oscuro: 'Oscuro' }, D.ajuste('tema'))}<h2>Respaldo</h2><p class="tenue">Tus datos ya quedan en tu repositorio. Esto descarga una copia de los resúmenes y tus notas.</p><button class="btn sec" data-resp>Descargar copia</button></section>
     ${oc.length ? `<section class="bloque"><h2>Actividades ocultas</h2><ul class="filas">${oc.map((a) => `<li><span class="f-n">${esc(a.nombre)}</span><button class="btn sec" data-ver="${a.id}">Recuperar</button></li>`).join('')}</ul></section>` : ''}</div>`;
   cont.querySelector('[data-repo]').onsubmit = async (x) => { x.preventDefault(); const v = datosForm(x.target); if (!v.token.trim() && !c.token) { aviso('Pega la clave de acceso para continuar.', true); x.target.token.focus(); return; } const b = x.target.querySelector('button'); b.disabled = true; try { await D.configurar(v.repo.trim(), v.token.trim() || c.token || ''); aviso('GitHub conectado. Sigue con Coros.'); if (location.hash === '#/ajustes') ajustes(cont.isConnected ? cont : document.querySelector('.p-ajustes')); } catch (y) { aviso(y.message, true); b.disabled = false; } };
-  cont.querySelector('[data-off]')?.addEventListener('click', async () => { if (await confirmar('Desconectar', 'Se olvida el token en este dispositivo. Tus datos siguen en el repositorio.', 'Desconectar')) { await D.configurar('', ''); ajustes(cont); } });
+  cont.querySelector('[data-off]')?.addEventListener('click', async () => { if (await confirmar('Desconectar', 'Se olvida la clave en este dispositivo. Tus datos siguen en el repositorio.', 'Desconectar')) { await D.configurar('', ''); ajustes(cont); } });
   cont.querySelectorAll('[data-co]').forEach((b) => { b.onclick = async () => {
         try {
       const r = await D.pedirCoros(b.dataset.co); aviso(r.conexion === 'esperando' ? 'Listo: ahora autoriza en Coros' : 'Coros al día');
     } catch (y) { aviso(y.message, true); }
-    if (location.hash === '#/ajustes') ajustes(cont);
   }; });
   cont.querySelector('[data-zonas]').onsubmit = async (x) => { x.preventDefault(); const v = Object.values(datosForm(x.target)).map(Number); if (v.some((q, i) => i && q <= v[i - 1])) { aviso('Cada zona debe empezar más arriba que la anterior.', true); return; } await D.ajustar('zonas', v); aviso('Zonas guardadas'); };
-  cont.querySelectorAll('[data-seg=tema] button').forEach((b) => { b.onclick = async () => { await D.ajustar('tema', b.dataset.v); ajustes(cont); }; });
+  cont.querySelectorAll('[data-seg=tema] button').forEach((b) => { b.onclick = async () => { await D.ajustar('tema', b.dataset.v); document.querySelector(`[data-seg=tema] [data-v=${D.ajuste('tema')}]`)?.focus({ preventScroll: true }); }; });
   cont.querySelector('[data-resp]').onclick = async () => { const u = URL.createObjectURL(new Blob([JSON.stringify(await D.respaldo())], { type: 'application/json' })); const l = document.createElement('a'); l.href = u; l.download = `suna-${isoDe(hoyDia())}.json`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
   cont.querySelectorAll('[data-ver]').forEach((b) => { b.onclick = async () => { await D.editar(b.dataset.ver, { oculta: false }); ajustes(cont); }; });
 }

@@ -38,7 +38,7 @@ export function registro(cont) {
       }).join('')}</ol></div>`;
     }).join('');
     cont.innerHTML = `${titulo('registro')}${segmento('g', { todos: 'Todas', ...GRUPOS }, filtro.g)}<p class="tenue">Círculo más grande, más tiempo entrenado. La franja amarilla marca tu racha.</p><div class="leyenda">${Object.entries(GRUPOS).map(([k, t]) => `<span class="g-${k}"><i style="background:var(--dep)"></i>${t}</span>`).join('')}</div><div class="registro">${filas}</div><button class="btn sec ancho" data-mas>Ver semanas anteriores</button>`;
-    cont.querySelector('[data-mas]').onclick = () => { reg.semanas += 14; pintar(); };
+    cont.querySelector('[data-mas]').onclick = () => { const k = reg.semanas; reg.semanas += 14; pintar(); const s = cont.querySelectorAll('.semana')[k]; s.tabIndex = -1; s.focus({ preventScroll: true }); };
   };
   if (!cont.dataset.reg) { cont.dataset.reg = 1; alSegmento(cont, (s, v) => { if (location.hash.startsWith('#/registro')) { filtro.g = v; pintar(); } }); }
   pintar();
