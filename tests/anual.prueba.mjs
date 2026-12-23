@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { disponible, resumenAnual, equivalencia } from '../js/anual.js';
 import { diaDesdeISO as dia, sumar } from '../js/calculos.js';
 
+globalThis.location ??= { hostname: 'localhost', hash: '', href: 'http://localhost/' }; globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };   // lo mínimo para cargar la pantalla sin navegador
+const { tarjetasDe } = await import('../js/ui/anual.js');
+
 const casos = []; const prueba = (n, fn) => casos.push([n, fn]);
 const act = (iso, x = {}) => ({ id: iso, nombre: 'Carrera en Leticia', deporte: 'correr', tz: -300, inicio: Date.parse(`${iso}:00-05:00`) / 1000, duracion: 1800, distancia: 5000, detalle: 1, ...x });
 
@@ -26,6 +29,10 @@ prueba('días: sin registro, descanso, activo y futuro', () => {
   assert.deepEqual([e('2026-07-25'), e('2026-07-26'), e('2026-07-27'), e('2026-07-31')], ['sin', 'activo', 'descanso', 'futuro']);
   assert.deepEqual(r.semanaTipo[1], { activos: 1, total: 1 }); assert.equal(r.dias.length, 365); assert.equal(r.diasActivos, 2); assert.equal(r.diasPosibles, 5); assert.equal(r.cantidad, 3);
   assert.equal(resumenAnual([act('2024-05-01T08:00')], 2024).dias.length, 366);
+});
+prueba('día más frecuente: con empate salen todos', () => {
+  const r = (...ds) => resumenAnual(ds.map((d) => act(`${d}T08:00`)), 2026, dia('2026-03-31')).diasFuertes;
+  assert.deepEqual(r('2026-03-03', '2026-03-10', '2026-03-08'), [1]); assert.deepEqual(r('2026-03-03', '2026-03-10', '2026-03-08', '2026-03-15', '2026-03-16'), [1, 6]);
 });
 prueba('excluidas y otros años no cuentan; el 31-dic de noche es de este año', () => {
   const r = resumenAnual([act('2026-12-31T23:30'), act('2026-12-30T08:00', { excluida: true }), act('2027-01-01T00:10')], 2026, dia('2027-01-05'));
@@ -87,6 +94,22 @@ prueba('mejor semana y racha', () => {
   const r = resumenAnual([act('2026-12-01T06:00'), act('2026-12-08T06:00'), act('2026-12-10T06:00')], 2026, dia('2026-12-31'));
   assert.equal(r.racha.mejor, 2); assert.equal(r.racha.viva, false); assert.equal(r.mejorSemana.lunes, dia('2026-12-07')); assert.equal(r.mejorSemana.cantidad, 2);
   assert.equal(r.semanas.length, 5); assert.equal(r.semanasActivas, 2);
+});
+prueba('marcas: una tarjeta por deporte, la de carrera antes de la de natación', () => {
+  const corre = act('2026-03-01T06:00', { distancia: 43000, duracion: 16000, mejores: { '10 km': 3000, '21,1 km': 6600, '42,2 km': 14000 } }); const nada = act('2026-03-02T06:00', { deporte: 'piscina', distancia: 1500, duracion: 2400, mejores: { '100 m': 120 } });
+  const bici = act('2026-03-03T06:00', { deporte: 'bici', distancia: 21000, duracion: 4000, mejores: { '20 km': 3000 } });
+  const ids = (xs) => tarjetasDe(resumenAnual(xs, 2026, dia('2026-03-31'))).map((t) => t.id); const marcas = (xs) => ids(xs).filter((i) => i.startsWith('marcas'));
+  assert.deepEqual(marcas([corre, nada]), ['marcas-correr', 'marcas-nadar']); assert.deepEqual(marcas([nada]), ['marcas-nadar']); assert.deepEqual(marcas([bici]), ['marcas-bici']); assert.deepEqual(marcas([act('2026-03-04T06:00')]), []);
+  const todas = ids([corre, nada, bici]); assert.equal(new Set(todas).size, todas.length);
+});
+prueba('marcas: distancias con nombre propio y sin avisos ni nombres de sesión', () => {
+  const r = resumenAnual([act('2026-03-01T06:00', { distancia: 43000, duracion: 16000, mejores: { '10 km': 3000, '21,1 km': 6600, '42,2 km': 14000 } })], 2026, dia('2026-03-31'));
+  const alt = tarjetasDe(r).find((t) => t.id === 'marcas-correr').alt(r);
+  assert.match(alt, /10 km en 50:00.*Media maratón en 1:50:00.*Maratón en 3:53:20/); assert.doesNotMatch(alt, /provisional|detalle|Leticia|21,1|42,2/i); assert.equal(r.marcas[0].marcas[1].nombre, '21,1 km');
+});
+prueba('perfil: con empate nombra los días sin que parezca una suma', () => {
+  const r = resumenAnual(['03', '08', '10', '15', '17'].map((d) => act(`2026-03-${d}T12:00`, { sinHora: true })).concat(act('2026-03-22T12:00', { sinHora: true })), 2026, dia('2026-03-23'));
+  assert.match(tarjetasDe(r).find((t) => t.id === 'perfil').alt(r), /Martes y domingos\. Mis días más frecuentes: 3 .*cada uno/);
 });
 
 let mal = 0;

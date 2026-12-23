@@ -32,7 +32,8 @@ const faltaDetalle = (acts, g) => delGrupo(acts, g).filter((a) => !a.detalle && 
 /**
  * Marcas de records(), que solo salen de las sesiones con detalle. Se quitan las que la propia lista desmiente:
  * si una sesión sin detalle fue, en promedio, más rápida que la marca en esa distancia, la marca es falsa.
- * Y un deporte con más de la mitad de sus sesiones sin detalle no muestra marcas: serían las de una muestra pequeña.
+ * Con más de la mitad de las sesiones sin detalle, la muestra es pequeña: solo quedan las de 5 km o más, porque en
+ * tramos cortos el promedio de una sesión no alcanza a desmentir nada. En natación no aplica: ahí no hay marcas largas.
  */
 export function marcasFiables(acts) {
   return PRINCIPALES.map((g) => {
@@ -40,7 +41,7 @@ export function marcasFiables(acts) {
     const marcas = records(acts, g).filter((r) => !sin.some((a) => a.distancia >= r.metros && (a.duracion / a.distancia) * r.metros < r.marcas[0].t))
       .map((r) => ({ nombre: r.nombre, metros: r.metros, t: r.marcas[0].t, dia: r.marcas[0].dia, id: r.marcas[0].id }));
     return { grupo: g, nombre: GRUPOS[g], marcas, provisional: sin.length > 0 || sinAnalizar(acts, g) > 0, sinDetalle: sin.length, sesiones: delGrupo(acts, g).length };
-  }).filter((x) => x.marcas.length && x.sinDetalle <= x.sesiones / 2);
+  }).map((x) => (x.sinDetalle <= x.sesiones / 2 ? x : { ...x, marcas: x.marcas.filter((m) => m.metros >= 5000) })).filter((x) => x.marcas.length);
 }
 
 /** Franja del día, nunca la hora: mañana hasta las 12, tarde hasta las 18, noche después. */
@@ -84,6 +85,8 @@ export function resumenAnual(todas, anio, hoy = hoyDia()) {
   const semanaTipo = Array.from({ length: 7 }, () => ({ activos: 0, total: 0 }));       // lunes a domingo
   for (const d of dias) if (d.estado === 'activo' || d.estado === 'descanso') { const x = semanaTipo[(d.dia + 3) % 7]; x.total++; if (d.estado === 'activo') x.activos++; }
 
+  const masActivos = Math.max(...semanaTipo.map((x) => x.activos)); const diasFuertes = semanaTipo.flatMap((x, i) => (x.activos === masActivos ? [i] : []));   // puede haber empate
+
   const nSem = (lunesDe(hasta) - lunesDe(desde)) / 7 + 1; const semanas = porSemana(acts, nSem, 'tiempo', hasta);
   const mejor = semanas.reduce((m, s) => (s.total > m.total ? s : m)); const enMejor = acts.filter((a) => lunesDe(diaDe(a)) === mejor.lunes);
   const ra = racha(acts, hasta);
@@ -101,7 +104,7 @@ export function resumenAnual(todas, anio, hoy = hoyDia()) {
     cantidad: acts.length, tiempo, distancia, diasActivos: porDia.size, diasPosibles: hasta - desde + 1,
     minutosPorSesion: Math.floor(tiempo / acts.length / 60), deportes,
     distancias: ['correr', 'nadar', 'bici', 'otros'].map((g) => ({ grupo: g, metros: sumar(delGrupo(acts, g), 'distancia') })).filter((x) => x.metros >= 100),
-    equivalencia: equivalencia(distancia), dias, semanaTipo,
+    equivalencia: equivalencia(distancia), dias, semanaTipo, diasFuertes,
     semanas, semanasActivas: activas, racha: { mejor: ra.mejor, actual: ra.semanas, viva: ra.semanas > 0 && ra.semanas === ra.mejor, todas: activas === nSem },
     mejorSemana: { lunes: mejor.lunes, tiempo: mejor.total, distancia: sumar(enMejor, 'distancia'), cantidad: enMejor.length, dias: new Set(enMejor.map(diaDe)).size },
     larga: ficha(larga), dura: dura && ficha(dura), marcas: marcasFiables(acts), sinPulso: acts.length - conCarga.length,

@@ -1,40 +1,49 @@
 // Resumen del año: tarjetas 9:16 para Instagram. Todo se dibuja en el dispositivo y solo existe en diciembre.
+// Idea de la serie: el año visto como una vía. Cifras estiradas como la pintura del asfalto y una sola gráfica, de borde a borde, por tarjeta.
 import * as D from '../datos.js';
-import { disponible, resumenAnual, REGLAS } from '../anual.js';
+import { disponible, resumenAnual, REGLAS, MARATON } from '../anual.js';
 import { fechaDe } from '../calculos.js';
+import { GRUPOS } from '../deportes.js';
 import { icono, aviso, dur, n } from './base.js';
 
-const W = 1080; const H = 1920; const M = 88; const ANCHO = W - 2 * M;
-const ARRIBA = 262; const PIE = 1604;                      // Instagram tapa unos 250 px arriba y 300 abajo
+const W = 1080; const H = 1920; const M = 80; const ANCHO = W - 2 * M;
+const ARRIBA = 262; const PIE = 1610;                      // Instagram tapa unos 250 px arriba y 300 abajo: ahí solo va gráfica
+const MINIMO = 32;                                         // por debajo de esto no se lee en un celular
 const FUENTE = '"DIN Alternate","Bahnschrift","Avenir Next Condensed","Roboto Condensed",system-ui,sans-serif';
-const ASFALTO = '#1c211f'; const AMARILLO = '#f6c21c'; const CONCRETO = '#eef0ed'; const BLANCO = '#ffffff';
-const COLOR = { nadar: '#6db3ff', correr: '#ff8a5c', bici: '#3fd49a', otros: '#f6c21c' };
-const COLOR_CLARO = { nadar: '#2a78d6', correr: '#c94f1d', bici: '#12805a', otros: '#8a6200' };
+const ASFALTO = '#1c211f'; const VIA = '#2b322f'; const AMARILLO = '#f6c21c'; const CONCRETO = '#eef0ed'; const BLANCO = '#ffffff';
+const COLOR = { nadar: '#6db3ff', correr: '#ff8a5c', bici: '#3fd49a', otros: '#f6c21c' };                 // sobre ellos, siempre tinta oscura
 const fecha = (o) => { const f = new Intl.DateTimeFormat('es-CO', { timeZone: 'UTC', ...o }); return (dia) => f.format(fechaDe(dia)); };
 const fDiaMes = fecha({ day: 'numeric', month: 'long' }); const fMes = fecha({ month: 'long' });
 const plural = (x, uno, varios) => `${n(x)} ${x === 1 ? uno : varios}`;
 const km = (m) => (m >= 1e5 ? n(m / 1000) : n(m / 1000, 1));
 const mayus = (s) => s[0].toUpperCase() + s.slice(1);
 const lista = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`);
+const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']; const diasPlural = (i) => (DIAS[i].endsWith('s') ? DIAS[i] : `${DIAS[i]}s`);
 
 // ───────── Herramientas de dibujo ─────────
-/** Texto en una línea que nunca se sale: baja el tamaño hasta caber (cada sistema trae otra letra). Devuelve {w, tam}. */
+/** Texto en una línea que nunca se sale: baja el tamaño hasta caber (cada sistema trae otra letra) y, en el mínimo, se condensa. Devuelve {w, tam}. */
 function T(c, t, x, y, tam, { peso = 600, color = BLANCO, al = 'left', max = ANCHO } = {}) {
-  const pon = () => { c.font = `${peso} ${tam}px ${FUENTE}`; return c.measureText(t); };
-  let m = pon(); if (m.width > max) { tam = Math.max(20, Math.floor((tam * max) / m.width)); m = pon(); while (m.width > max && tam > 20) { tam--; m = pon(); } }
-  c.fillStyle = color; c.textAlign = al; c.textBaseline = 'alphabetic'; c.fillText(t, x, y);
-  return { w: m.width, tam };
+  const pon = () => { c.font = `${peso} ${tam}px ${FUENTE}`; return c.measureText(t).width; };
+  let w = pon(); if (w > max && tam > MINIMO) { tam = Math.max(MINIMO, Math.floor((tam * max) / w)); w = pon(); while (w > max && tam > MINIMO) { tam--; w = pon(); } }
+  c.fillStyle = color; c.textAlign = al; c.textBaseline = 'alphabetic'; if (w > max) c.fillText(t, x, y, max); else c.fillText(t, x, y);
+  return { w: Math.min(w, max), tam };
 }
-/** Párrafo con saltos de línea; devuelve la línea base siguiente. */
-function P(c, t, x, y, tam, { peso = 400, color = BLANCO, al = 'left', max = ANCHO, inter = 1.22 } = {}) {
-  c.font = `${peso} ${tam}px ${FUENTE}`; const filas = [''];
-  for (const w of t.split(' ')) { const p = filas.at(-1) ? `${filas.at(-1)} ${w}` : w; if (c.measureText(p).width > max && filas.at(-1)) filas.push(w); else filas[filas.length - 1] = p; }
-  for (const f of filas) { T(c, f, x, y, tam, { peso, color, al, max }); y += tam * inter; }
-  return y;
+/**
+ * Cifra pintada en la vía: ocupa el alto `h` desde `y` y se estrecha hasta caber en `w`, así da igual la letra del sistema.
+ * Siempre queda más alta que ancha; si para caber tuviera que deformarse demasiado, baja de alto y se apoya en la misma base.
+ */
+function cifra(c, t, x, y, w, h, { color = BLANCO, al = 'left' } = {}) {
+  c.font = `700 400px ${FUENTE}`; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  const m = c.measureText(t); const izq = m.actualBoundingBoxLeft; const tinta = izq + m.actualBoundingBoxRight; const alto = c.measureText('0').actualBoundingBoxAscent;
+  let ey = h / alto; const ex = Math.min(w / tinta, ey / 1.02); ey = Math.min(ey, ex * 1.9);
+  const an = tinta * ex; const x0 = al === 'center' ? x - an / 2 : al === 'right' ? x - an : x;
+  c.save(); c.translate(x0, y + h); c.scale(ex, ey); c.fillStyle = color; c.fillText(t, izq, 0); c.restore();
+  return { w: an, h: alto * ey };
 }
-const caja = (c, x, y, w, h, r, color) => { c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); c.fill(); };
+const caja = (c, x, y, w, h, r, color) => { c.fillStyle = color; c.beginPath(); if (r) c.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); else c.rect(x, y, w, h); c.fill(); };
 const borde = (c, x, y, w, h, r, color, g) => { c.strokeStyle = color; c.lineWidth = g; c.beginPath(); c.roundRect(x, y, w, h, r); c.stroke(); };
-const conAlfa = (c, a, fn) => { const antes = c.globalAlpha; c.globalAlpha = antes * a; fn(); c.globalAlpha = antes; };
+const punto = (c, x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+const poli = (c, color, ...ps) => { c.fillStyle = color; c.beginPath(); ps.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
 /** Los íconos de la app, llevados al lienzo. */
 function dibujarIcono(c, k, x, y, tam, color, grosor = 1.9) {
   const svg = icono(k); const p = new Path2D(); const e = tam / 24;
@@ -47,7 +56,7 @@ function marcaDep(c, id, grupo, x, y, tam, color) {
   if (grupo !== 'otros' || id === 'fuerza') { dibujarIcono(c, grupo, x, y, tam, color); return; }
   const r = tam * 0.27; c.save(); c.translate(x + tam / 2, y + tam / 2); c.rotate(Math.PI / 4); borde(c, -r, -r, 2 * r, 2 * r, 5, color, tam * 0.08); c.restore();
 }
-/** Fondo liso, o la foto propia oscurecida (sin ctx.filter: Safari no lo tiene). */
+/** Fondo liso, o la foto propia oscurecida (sin ctx.filter: Safari no lo tiene). El velo deja el texto blanco legible hasta sobre una foto blanca. */
 function fondo(c, color, foto) {
   c.fillStyle = color; c.fillRect(0, 0, W, H); if (!foto) return;
   const k = Math.max(W / foto.width, H / foto.height); c.drawImage(foto, (W - foto.width * k) / 2, (H - foto.height * k) / 2, foto.width * k, foto.height * k);
@@ -55,23 +64,64 @@ function fondo(c, color, foto) {
 }
 const periodo = (r) => (r.parcial ? `Desde el ${fDiaMes(r.desde)} de ${r.anio}` : r.completo ? `Todo ${r.anio}` : `${r.anio}, hasta el ${fDiaMes(r.hasta)}`);
 /** Firma igual en todas: cada tarjeta se comparte suelta y tiene que decir qué periodo cubre. */
-function firma(c, r, tinta, raya = AMARILLO) {
-  caja(c, M, PIE - 17, 46, 9, 0, raya); T(c, 'suna', M + 62, PIE, 44, { color: tinta, max: 200 });
-  T(c, periodo(r), W - M, PIE, 34, { color: tinta, al: 'right', peso: 500, max: 660 });
+function firma(c, r, tinta, raya = AMARILLO, y = PIE) {
+  caja(c, M, y - 18, 50, 10, 0, raya); T(c, 'suna', M + 66, y, 46, { color: tinta, max: 190 });
+  T(c, periodo(r), W - M, y, 38, { color: tinta, al: 'right', max: 640 });
 }
-/** Vía con curvas en perspectiva: se adelgaza hacia el horizonte y se desvanece abajo, antes de la firma. */
-function via(c, y0, y1, foto) {
-  const N = 220; const pts = [];
-  for (let i = 0; i <= N; i++) { const t = i / N; const p = t ** 1.9; pts.push([W * 0.5 + -Math.sin(t * 4.3 + 0.35) * (40 + 330 * t) * (1 - t * 0.45), y0 + (y1 - y0) * p, 7 + 470 * p]); }
-  const lado = (f) => { c.beginPath(); pts.forEach(([x, y, a], i) => (i ? c.lineTo(x - a * f, y) : c.moveTo(x - a * f, y))); for (let i = N; i >= 0; i--) { const [x, y, a] = pts[i]; c.lineTo(x + a * f, y); } c.closePath(); };
-  const desvanece = (r, g, b) => { const q = c.createLinearGradient(0, y1 - 200, 0, y1); q.addColorStop(0, `rgb(${r},${g},${b})`); q.addColorStop(1, `rgba(${r},${g},${b},0)`); return q; };
-  c.fillStyle = desvanece(foto ? 43 : 52, foto ? 50 : 60, foto ? 47 : 57); lado(0.5); c.fill();
-  c.fillStyle = desvanece(238, 240, 237); for (const s of [-1, 1]) { c.beginPath(); pts.forEach(([x, y, a]) => c.lineTo(x + s * a * 0.5, y)); for (let i = N; i >= 0; i--) c.lineTo(pts[i][0] + s * pts[i][2] * 0.535, pts[i][1]); c.fill(); }
-  c.fillStyle = desvanece(246, 194, 28); const en = (q) => pts[Math.min(N, Math.round(q ** (1 / 1.9) * N))];
-  for (let q = 0.012; q < 1; q *= 1.42) {                  // cada raya mide lo mismo sobre el suelo, así que crece al acercarse
-    const i0 = pts.indexOf(en(q)); const i1 = pts.indexOf(en(Math.min(1, q * 1.2))); if (i1 <= i0) continue;
-    c.beginPath(); for (let i = i0; i <= i1; i++) c.lineTo(pts[i][0] - pts[i][2] * 0.022, pts[i][1]); for (let i = i1; i >= i0; i--) c.lineTo(pts[i][0] + pts[i][2] * 0.022, pts[i][1]); c.fill();
-  }
+/** La vía que corre al pie de las tarjetas: a la misma altura y con las rayas a compás, para que siga de una historia a la siguiente. */
+function berma(c) { caja(c, 0, 1690, W, 10, 0, BLANCO); for (let x = -54; x < W; x += 216) caja(c, x, 1794, 108, 16, 0, AMARILLO); }
+
+/** Letrero pintado en el suelo: se dibuja plano y se proyecta por franjas, así que lo de arriba queda lejos. `medio(y)` es la mitad del ancho a esa altura. */
+function enElSuelo(c, t, y0, y1, horizonte, medio, color) {
+  const o = document.createElement('canvas'); o.width = 900; o.height = 500; const q = o.getContext('2d'); q.font = `700 400px ${FUENTE}`;
+  const m = q.measureText(t); const izq = m.actualBoundingBoxLeft; const an = izq + m.actualBoundingBoxRight; const al = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  q.scale(o.width / an, o.height / al); q.fillStyle = color; q.fillText(t, izq, m.actualBoundingBoxAscent);
+  const a = 1 / (y0 - horizonte); const b = 1 / (y1 - horizonte); const de = (y) => Math.min(o.height, Math.max(0, ((a - 1 / (y - horizonte)) / (a - b)) * o.height));
+  for (let y = y0; y < y1; y += 2) { const s = de(y); const w = medio(y + 1); c.drawImage(o, 0, Math.min(s, o.height - 1), o.width, Math.max(1, de(y + 2) - s), W / 2 - w, y, 2 * w, 2.6); }
+  o.width = o.height = 0;
+}
+
+/** Las distancias de carrera con nombre propio se dicen por su nombre. */
+const nombreMarca = (g, m) => (g === 'correr' && { 21097.5: 'Media maratón', 42195: 'Maratón' }[m.metros]) || m.nombre;
+/** Una tarjeta de marcas por deporte, cada una en su terreno: corcheras de piscina, pista de atletismo o carretera. La marca más larga va en grande. */
+function tarjetaMarcas(g) {
+  const de = (r) => r.marcas.find((x) => x.grupo === g); const nombre = GRUPOS[g].toLowerCase();
+  return {
+    id: `marcas-${g}`, titulo: `Marcas de ${nombre}`, si: (r) => Boolean(de(r)), alt: (r) => `Mis marcas en ${nombre}. ${de(r).marcas.map((m) => `${nombreMarca(g, m)} en ${dur(m.t)}, el ${fDiaMes(m.dia)}`).join('. ')}.`,
+    pintar(c, r, foto) {
+      const ms = de(r).marcas; const top = ms.at(-1); const filas = ms.slice(0, -1).slice(-5); const t = foto ? BLANCO : ASFALTO; const oro = foto ? AMARILLO : t;
+      fondo(c, COLOR[g], foto); if (g === 'correr') pistaAtletismo(c, foto);
+      const linea = (y) => { if (g === 'nadar') for (let x = -20, i = 0; x < W; x += 36, i++) caja(c, x, y - 7, 30, 14, 7, i % 6 < 3 ? BLANCO : foto ? COLOR.nadar : '#1c5cab'); else if (g === 'correr') caja(c, 0, y - 4, W, 8, 0, BLANCO); else for (let x = -30; x < W; x += 120) caja(c, x, y - 5, 72, 10, 0, BLANCO); };
+      T(c, `Mis marcas en ${nombre}`, M, ARRIBA + 76, 96, { color: t });
+      /** Una marca en grande: ícono, distancia y fecha arriba, y el tiempo a todo el ancho. */
+      const bloque = (m, y, h = 380) => {
+        dibujarIcono(c, g, M - 6, y - 82, 110, t); const f = T(c, fDiaMes(m.dia), W - M, y, 46, { color: t, al: 'right', max: 290 }); T(c, nombreMarca(g, m), M + 128, y, 84, { color: t, max: ANCHO - 128 - f.w - 28 });
+        cifra(c, dur(m.t), M, y + 54, ANCHO, h, { color: oro });
+      };
+      if (!filas.length) {
+        const q = cifra(c, dur(top.t), M, ARRIBA + 520, ANCHO, 620, { color: oro }); const y = ARRIBA + 1140 - q.h - 56;
+        dibujarIcono(c, g, M - 8, y - 122, 156, t); T(c, nombreMarca(g, top), M + 176, y, 128, { color: t, max: ANCHO - 176 }); T(c, mayus(fDiaMes(top.dia)), M, ARRIBA + 1250, 76, { color: t });
+      } else {
+        const y0 = ARRIBA + 690; bloque(top, ARRIBA + 198); linea(y0);
+        if (filas.length === 1) { bloque(filas[0], y0 + 104, 362); linea(PIE - 78); } else {
+          const paso = Math.min(filas.length > 3 ? 148 : 290, (PIE - 78 - y0) / filas.length); const amplia = paso > 180;    // con pocas filas, cada una crece y lleva su fecha
+          filas.forEach((m, i) => {
+            const y = y0 + (i + 0.5) * paso; const n1 = nombreMarca(g, m);
+            if (amplia) { const h = paso * 0.52; const q = cifra(c, dur(m.t), W - M, y - h / 2, 470, h, { color: t, al: 'right' }); const max = ANCHO - q.w - 36; T(c, n1, M, y - 2, 84, { color: t, max }); T(c, fDiaMes(m.dia), M, y + 62, 46, { color: t, max }); } else { T(c, n1, M, y + 24, 66, { color: t, max: 480 }); T(c, dur(m.t), W - M, y + 30, 86, { color: t, al: 'right', max: 400 }); }
+            linea(y0 + (i + 1) * paso);
+          });
+        }
+      }
+      if (g !== 'correr') for (const y of [130, 1690, 1838]) linea(y);
+      firma(c, r, t, foto ? AMARILLO : ASFALTO);
+    },
+  };
+}
+/** La curva de una pista de atletismo: líneas blancas en las franjas sin texto y, detrás del texto, solo un cambio de tono. */
+function pistaAtletismo(c, foto) {
+  const cx = -260; const cy = 960; const carril = 128; const arco = (rr, color, g) => { c.strokeStyle = color; c.lineWidth = g; c.beginPath(); c.arc(cx, cy, rr, 0, 7); c.stroke(); };
+  for (let rr = 380; rr < 1900; rr += 2 * carril) arco(rr + carril / 2, foto ? 'rgba(255,255,255,.05)' : '#f9804f', carril);
+  c.save(); c.beginPath(); c.rect(0, 0, W, 226); c.rect(0, 1660, W, H - 1660); c.clip(); for (let rr = 380; rr < 1900; rr += carril) arco(rr, BLANCO, 9); c.restore();
 }
 
 // ───────── Tarjetas: {id, titulo, alt, pintar(c, r, foto)} ─────────
@@ -79,189 +129,201 @@ const TARJETAS = [
   {
     id: 'portada', titulo: 'Portada', alt: (r) => `Mi ${r.anio} en movimiento. ${plural(r.cantidad, 'entreno', 'entrenos')}. ${periodo(r)}.`,
     pintar(c, r, foto) {
-      fondo(c, ASFALTO, foto); const y = ARRIBA + 480;
-      T(c, 'Mi', M, ARRIBA + 90, 120, { peso: 500 });
-      T(c, String(r.anio), W / 2, y, 520, { peso: 700, color: AMARILLO, al: 'center', max: ANCHO + 24 });
-      T(c, 'en movimiento', W - M, y + 128, 120, { peso: 500, al: 'right' });
-      via(c, y + 200, PIE - 50, foto);
-      const w = 540; const h = 206; const x = M; const yy = PIE - 420; for (const q of [90, w - 106]) caja(c, x + q, yy + h - 20, 16, 130, 0, '#aeb8b2'); caja(c, x, yy, w, h, 30, AMARILLO); borde(c, x + 13, yy + 13, w - 26, h - 26, 20, ASFALTO, 6);
-      const q = T(c, n(r.cantidad), x + 44, yy + 148, 124, { peso: 700, color: ASFALTO, max: 220 }); P(c, r.cantidad === 1 ? 'entreno registrado' : 'entrenos registrados', x + 44 + q.w + 24, yy + 96, 46, { color: ASFALTO, peso: 600, max: w - q.w - 100, inter: 1.1 });
+      fondo(c, AMARILLO, foto); const t = foto ? BLANCO : ASFALTO; const hz = 700;
+      T(c, 'Mi año', M - 6, ARRIBA + 126, 180, { color: foto ? AMARILLO : t }); T(c, 'en movimiento', M - 2, ARRIBA + 238, 108, { color: t });
+      // Cerros, suelo y vía recta hasta el horizonte
+      if (!foto) poli(c, '#dba70f', [0, hz], [0, 556], [130, 528], [250, 552], [430, 524], [590, 620], [720, 600], [900, 520], [1080, 590], [1080, hz]);
+      caja(c, 0, hz, W, H - hz, 0, foto ? 'rgba(18,23,21,.55)' : ASFALTO); const mitad = (y, k = 0.68) => k * (y - hz) + 8;
+      const tira = (x0, x1, y0, y1, color) => poli(c, color, [W / 2 + mitad(y0) * x0, y0], [W / 2 + mitad(y0) * x1, y0], [W / 2 + mitad(y1) * x1, y1], [W / 2 + mitad(y1) * x0, y1]);
+      tira(-1, 1, hz, H, '#343c39'); for (const s of [-1, 1]) tira(s * 0.93, s * 0.965, hz, H, BLANCO);
+      for (let y = hz + 12; y < 990; y += (y - hz) * 0.62) tira(-0.028, 0.028, y, Math.min(990, y + (y - hz) * 0.34), AMARILLO);
+      tira(-0.028, 0.028, 1690, H, AMARILLO);
+      enElSuelo(c, String(r.anio), 1020, 1500, hz, (y) => mitad(y) * 0.84, foto ? AMARILLO : BLANCO);
+      const q = T(c, n(r.cantidad), M, hz - 62, 88, { color: t, max: 300 }); T(c, r.cantidad === 1 ? 'entreno' : 'entrenos', M + q.w + 18, hz - 62, 60, { color: t, max: 400 });
       firma(c, r, BLANCO);
     },
   },
   {
     id: 'tiempo', titulo: 'Tiempo', alt: (r) => `${plural(Math.floor(r.tiempo / 3600), 'hora', 'horas')} en movimiento en ${plural(r.cantidad, 'entreno', 'entrenos')}.`,
     pintar(c, r, foto) {
-      fondo(c, AMARILLO, foto); const t = foto ? BLANCO : ASFALTO; const h = Math.floor(r.tiempo / 3600); const corto = h < 1; const y = ARRIBA + 400;
-      T(c, n(corto ? Math.floor(r.tiempo / 60) : h), M - 10, y, 540, { peso: 700, color: foto ? AMARILLO : t });
-      T(c, corto ? 'minutos en movimiento' : `hora${h === 1 ? '' : 's'} en movimiento`, M, y + 108, 92, { color: t });
-      const dd = Math.floor(h / 24); const hh = h % 24;
-      if (dd) T(c, `Son ${plural(dd, 'día', 'días')}${hh ? ` y ${plural(hh, 'hora', 'horas')}` : ''} sin parar ni a dormir.`, M, y + 186, 52, { color: t, peso: 400 });
-      // Una raya de vía por cada hora
-      if (!corto) {
-        const y0 = y + 256; const alto = 350; let cols = 12; while (Math.ceil(h / cols) * (ANCHO / cols) * 0.55 > alto) cols++;
-        const pw = ANCHO / cols; const ph = pw * 0.55;
-        for (let i = 0; i < h; i++) caja(c, M + (i % cols) * pw, y0 + Math.floor(i / cols) * ph, pw * 0.76, ph * 0.42, 0, t);
-        T(c, 'Cada raya es una hora', M, y0 + Math.ceil(h / cols) * ph + 40, 36, { color: t, peso: 500 });
-      }
-      caja(c, M, PIE - 262, ANCHO, 4, 0, t);
-      const m = W / 2 + 20; T(c, n(r.cantidad), M, PIE - 156, 100, { color: t, max: 380 }); T(c, r.cantidad === 1 ? 'entreno' : 'entrenos', M, PIE - 106, 40, { color: t, peso: 500, max: 380 });
-      T(c, `${r.minutosPorSesion} min`, m, PIE - 156, 100, { color: t, max: 380 }); T(c, 'en promedio cada uno', m, PIE - 106, 40, { color: t, peso: 500, max: 380 });
-      firma(c, r, t, foto ? AMARILLO : ASFALTO);
+      fondo(c, ASFALTO, foto); const h = Math.floor(r.tiempo / 3600); const corto = h < 1; const v = corto ? Math.floor(r.tiempo / 60) : h;
+      cifra(c, n(v), M, ARRIBA, ANCHO, 500, { color: BLANCO }); T(c, corto ? (v === 1 ? 'minuto en movimiento' : 'minutos en movimiento') : h === 1 ? 'hora en movimiento' : 'horas en movimiento', M, ARRIBA + 600, 96);
+      // Una raya de vía por hora y una fila por cada 24: las filas llenas son días enteros (con menos de una hora, minutos)
+      const porFila = corto ? 60 : 24; const filas = Math.max(1, Math.ceil(v / porFila)); const y0 = ARRIBA + 664; const alto = Math.min(230, 470 / filas); const paso = W / porFila;
+      for (let i = 0; i < filas * porFila; i++) caja(c, (i % porFila) * paso + paso * 0.29, y0 + Math.floor(i / porFila) * alto, paso * 0.42, alto * 0.74, 0, i < v ? AMARILLO : 'rgba(255,255,255,.13)');
+      const dd = corto ? 0 : Math.floor(h / 24); const hh = h % 24;
+      T(c, dd ? `Una fila es un día: ${plural(dd, 'día', 'días')}${hh ? ` y ${plural(hh, 'hora', 'horas')}` : ''} sin parar` : corto ? 'Cada raya es un minuto' : 'Cada raya es una hora', M, y0 + filas * alto + 52, 46);
+      T(c, `${plural(r.cantidad, 'entreno', 'entrenos')}, ${r.minutosPorSesion} min en promedio`, M, PIE - 92, 46, { color: AMARILLO });
+      berma(c); firma(c, r, BLANCO);
     },
   },
   {
     id: 'deportes', titulo: 'Deportes', alt: (r) => `Tiempo por deporte: ${r.deportes.slice(0, 6).map((d) => `${d.nombre}, ${dur(d.tiempo, true)}`).join('; ')}.`,
     pintar(c, r, foto) {
-      fondo(c, ASFALTO, foto); const p = r.deportes[0]; const uno = r.deportes.length === 1;
-      T(c, uno ? 'Un solo deporte' : `${n(r.deportes.length)} deportes`, M - 6, ARRIBA + 170, 210, { peso: 700 });
-      P(c, uno ? `${p.nombre}, de principio a fin.` : `El ${Math.round(p.parte * 100)} % del tiempo fue ${p.nombre.toLowerCase()}.`, M, ARRIBA + 262, 56, { color: '#d5dcd8' });
-      let xs = r.deportes; if (xs.length > 6) { const resto = xs.slice(5); xs = [...xs.slice(0, 5), { nombre: `Y ${resto.length} más`, grupo: 'otros', tiempo: resto.reduce((s, d) => s + d.tiempo, 0), cantidad: resto.reduce((s, d) => s + d.cantidad, 0) }]; }
-      // Carriles: el largo de cada uno es su tiempo
-      const y0 = ARRIBA + 350; const paso = Math.min(200, (PIE - 90 - y0) / xs.length); const mx = Math.max(...xs.map((d) => d.tiempo));
+      fondo(c, ASFALTO, foto); const xs = bloques(r); const pct = porcentajes(xs); const uno = r.deportes.length === 1; const fin = PIE - 72;
+      // El alto de cada franja es su parte del tiempo (las mínimas, lo justo para leerse). Si la primera es grande, sube hasta el borde y lleva el título encima
+      const lleno = !foto && xs[0].parte >= 0.55; let y = lleno ? 0 : ARRIBA + 270; const total = fin - y; const t = lleno ? ASFALTO : BLANCO;
+      const titulo = () => T(c, uno ? 'Un solo deporte' : `${n(r.deportes.length)} deportes`, M - 6, ARRIBA + 126, 176, { color: t });
+      if (!lleno) { titulo(); T(c, 'Así se repartió el tiempo', M, ARRIBA + 206, 46); }
+      const altos = medidas(xs, total, 54);
       xs.forEach((d, i) => {
-        const y = y0 + i * paso; const col = COLOR[d.grupo]; const w = Math.max(16, (ANCHO * d.tiempo) / mx);
-        marcaDep(c, d.id, d.grupo, M, y + 2, 60, col); T(c, d.nombre, M + 80, y + 50, 56, { max: 330 });
-        T(c, dur(d.tiempo, true), W - M, y + 50, 56, { al: 'right', max: 270 }); T(c, plural(d.cantidad, 'vez', 'veces'), W - M - 290, y + 49, 36, { al: 'right', peso: 400, color: '#b8c2bd', max: 170 });
-        const by = y + 78; const bh = Math.min(52, paso - 108); caja(c, M, by, ANCHO, bh, 0, 'rgba(255,255,255,.08)'); caja(c, M, by, w, bh, 0, col);
-        c.fillStyle = 'rgba(28,33,31,.55)'; for (let x = M + 26; x < M + w - 40; x += 74) c.fillRect(x, by + bh / 2 - 3, 38, 6);
+        const h = altos[i]; caja(c, 0, y, W, h - (i < xs.length - 1 ? 8 : 0), 0, COLOR[d.grupo]); const abajo = y + h - 8;
+        const datos = d.varios ? d.varios : `${dur(d.tiempo, true)}, ${plural(d.cantidad, 'vez', 'veces')}`;
+        if (h >= 420) {
+          marcaDep(c, d.id, d.grupo, W - M - Math.min(400, h * 0.44), abajo - Math.min(420, h * 0.47) - 150, Math.min(420, h * 0.46), ASFALTO);
+          cifra(c, pct[i], M, abajo - 350, 420, 210, { color: ASFALTO }); T(c, d.nombre, M, abajo - 54, 84, { color: ASFALTO, max: 420 }); T(c, datos, W - M, abajo - 54, 54, { color: ASFALTO, al: 'right', max: 450 });
+        } else if (h >= 132) {
+          const m = y + h / 2; marcaDep(c, d.id, d.grupo, M - 6, m - 62, 116, ASFALTO); T(c, d.nombre, M + 140, m - 8, 68, { color: ASFALTO, max: 470 }); T(c, datos, M + 140, m + 50, 44, { color: ASFALTO, max: 500 }); cifra(c, pct[i], W - M, m - 50, 230, 100, { color: ASFALTO, al: 'right' });
+        } else {
+          const m = y + h / 2 + 12; const q = Math.min(76, h - 4); marcaDep(c, d.id, d.grupo, M + 52 - q / 2, m - 16 - q / 2, q, ASFALTO); T(c, d.varios || d.nombre, M + 140, m, h < 70 ? 40 : 48, { color: ASFALTO, max: 600 }); T(c, pct[i], W - M, m, h < 70 ? 44 : 60, { color: ASFALTO, al: 'right', max: 160 });
+        }
+        y += h;
       });
-      firma(c, r, BLANCO);
+      if (lleno) titulo();
+      berma(c); firma(c, r, BLANCO);
     },
   },
   {
     id: 'distancia', titulo: 'Distancia', si: (r) => r.distancia >= 1000, alt: (r) => `${km(r.distancia)} kilómetros. ${textoEquivalencia(r)}`,
     pintar(c, r, foto) {
-      fondo(c, CONCRETO, foto); const t = foto ? BLANCO : ASFALTO; const cols = foto ? COLOR : COLOR_CLARO;
-      // Mojón de carretera
-      const x = M; const w = ANCHO; const y = ARRIBA; const base = y + 640; if (!foto) caja(c, 0, base, W, 12, 0, ASFALTO);
-      c.save(); c.beginPath(); c.moveTo(x, base); c.lineTo(x, y + 210); c.bezierCurveTo(x, y - 60, x + w, y - 60, x + w, y + 210); c.lineTo(x + w, base); c.closePath(); c.clip(); c.fillStyle = ASFALTO; c.fillRect(x, y, w, 700); c.fillStyle = AMARILLO; c.fillRect(x, y, w, 220); c.restore();
-      T(c, 'Kilómetro', W / 2, y + 160, 92, { color: ASFALTO, al: 'center', peso: 700, max: 700 }); T(c, km(r.distancia), W / 2, y + 560, 430, { al: 'center', peso: 700, max: w - 90 });
-      const e = r.equivalencia; const mar = e.tipo === 'maraton'; const resto = Math.floor(e.resto / 1000);
-      T(c, 'La distancia de', M, base + 88, 50, { color: t, peso: 400 }); T(c, mar ? plural(e.n, 'maratón', 'maratones') : plural(e.n, 'vuelta', 'vueltas'), M, base + 212, 132, { color: t, peso: 700 });
-      T(c, mar ? (resto ? `y todavía me sobran ${resto} km` : 'de 42,195 km') : 'a una pista de 400 metros', M, base + 282, 50, { color: t, peso: 400 });
-      const xs = r.distancias; const an = ANCHO / Math.max(2, Math.min(4, xs.length)); const y3 = PIE - 250;
-      xs.forEach((d, i) => { const xx = M + i * an; caja(c, xx, y3 - 40, an - 22, 10, 0, cols[d.grupo]); marcaDep(c, null, d.grupo, xx - 4, y3 - 8, 56, cols[d.grupo]); T(c, km(d.metros), xx, y3 + 124, 76, { color: t, max: an - 40 }); T(c, { correr: 'km corriendo', nadar: 'km nadando', bici: 'km en bici', otros: 'km caminando' }[d.grupo], xx, y3 + 166, 34, { color: t, peso: 500, max: an - 24 }); });
-      firma(c, r, t, foto ? AMARILLO : ASFALTO);
+      fondo(c, CONCRETO, foto); const t = foto ? BLANCO : ASFALTO;
+      const total = km(r.distancia); cifra(c, total, M, ARRIBA, ANCHO, total.includes(',') ? 250 : 310, { color: foto ? AMARILLO : t }); T(c, 'kilómetros', M - 2, ARRIBA + 402, 96, { color: t });
+      // Una vía a escala: cada tramo es un deporte y cada marca, una maratón (o una vuelta a la pista)
+      const e = r.equivalencia; const mar = e.tipo === 'maraton'; const filas = 5; const paso = 106; const R = paso / 2; const x0 = 100; const x1 = W - 100; const y0 = ARRIBA + 478; const recta = x1 - x0; const arco = Math.PI * R; const largo = filas * recta + (filas - 1) * arco;
+      const en = (s) => { const k = Math.min(filas - 1, Math.floor(s / (recta + arco))); const q = s - k * (recta + arco); const ida = k % 2 === 0; const y = y0 + k * paso; if (q <= recta) return [ida ? x0 + q : x1 - q, y, ida ? 0 : Math.PI]; const a = (q - recta) / R; return [ida ? x1 + R * Math.sin(a) : x0 - R * Math.sin(a), y + R - R * Math.cos(a), ida ? a : Math.PI - a]; };
+      const traza = (a, b, color, g) => { c.strokeStyle = color; c.lineWidth = g; c.lineCap = 'butt'; c.lineJoin = 'round'; c.beginPath(); const N = Math.max(2, Math.ceil((b - a) / 6)); for (let i = 0; i <= N; i++) { const [x, y] = en(a + ((b - a) * i) / N); if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke(); };
+      caja(c, 0, y0 - 43, x0 + 2, 86, 0, VIA); caja(c, x1 - 2, y0 + (filas - 1) * paso - 43, W - x1 + 2, 86, 0, VIA); traza(0, largo, VIA, 86);
+      const suma = r.distancias.reduce((s, d) => s + d.metros, 0); let s = 0; for (const d of r.distancias) { const b = s + (largo * d.metros) / suma; traza(s, Math.min(largo, b), COLOR[d.grupo], 62); s = b; }
+      const cada = mar ? MARATON : 400; const cuantas = Math.floor(r.distancia / cada); const salto = cuantas > 90 ? 10 : 1;
+      for (let i = salto; i <= cuantas; i += salto) { const [x, y, a] = en(Math.min(largo, (largo * i * cada) / r.distancia)); c.save(); c.translate(x, y); c.rotate(a); caja(c, -4, -31, 8, 62, 0, ASFALTO); c.restore(); }
+      // Suelo oscuro con el reparto
+      const ys = y0 + filas * paso - 24; if (!foto) caja(c, 0, ys, W, H - ys, 0, ASFALTO); const resto = Math.floor(e.resto / 1000);
+      const nombre = mar ? plural(e.n, 'maratón', 'maratones') : `${plural(e.n, 'vuelta', 'vueltas')} a la pista`;
+      T(c, mar && resto ? `${nombre} y ${resto} km más` : nombre, M, ys + 88, 78, { color: AMARILLO });
+      T(c, cuantas ? `De raya a raya, ${salto > 1 ? `${salto} ${mar ? 'maratones' : 'vueltas'}` : mar ? 'una maratón' : 'una vuelta de 400 m'}` : '', M, ys + 146, 42);
+      const xs = r.distancias; const an = ANCHO / Math.max(2, xs.length);
+      xs.forEach((d, i) => { const x = M + i * an; marcaDep(c, null, d.grupo, x - 6, ys + 170, 68, COLOR[d.grupo]); const q = T(c, km(d.metros), x + 70, ys + 224, 54, { max: an - 136 }); T(c, 'km', x + 78 + q.w, ys + 224, 34, { max: 50 }); T(c, { correr: 'corriendo', nadar: 'nadando', bici: 'en bici', otros: 'caminando' }[d.grupo], x, ys + 278, 38, { max: an - 24 }); });
+      berma(c); firma(c, r, BLANCO);
     },
   },
   {
-    id: 'dias', titulo: 'Días', alt: (r) => `Mapa de calor: ${n(r.diasActivos)} días con entreno de ${n(r.diasPosibles)}.`,
+    id: 'dias', titulo: 'Días', alt: (r) => `Calendario del año: ${n(r.diasActivos)} días con entreno de ${n(r.diasPosibles)}.`,
     pintar(c, r, foto) {
       fondo(c, ASFALTO, foto);
-      const a = T(c, n(r.diasActivos), M - 6, ARRIBA + 190, 260, { peso: 700, color: AMARILLO, max: 520 }); const xd = M + a.w + 26;
-      T(c, r.diasActivos === 1 ? 'día' : 'días', xd, ARRIBA + 88, 84, { max: ANCHO - a.w - 30 }); T(c, 'con entreno', xd, ARRIBA + 184, 84, { max: ANCHO - a.w - 30 });
-            const y1 = P(c, `De ${n(r.diasPosibles)} posibles: ${Math.round((r.diasActivos / r.diasPosibles) * 100)} % de los días.`, M, ARRIBA + 278, 50, { color: '#d5dcd8' });
-      const nivel = (s) => (s < 1800 ? '#6b5a1f' : s < 3600 ? '#a98a1d' : s < 5400 ? AMARILLO : '#fff0b0');
-      const celda = (d, x, y, l) => { if (d.estado === 'activo') caja(c, x, y, l, l, 6, nivel(d.tiempo)); else if (d.estado === 'descanso') caja(c, x, y, l, l, 6, foto ? 'rgba(255,255,255,.12)' : '#343c39'); else borde(c, x + 1.5, y + 1.5, l - 3, l - 3, 5, 'rgba(255,255,255,.13)', 2); };
-      const mes = (d) => fechaDe(d.dia).getUTCMonth(); const meses = r.mesFinal - r.mesInicial + 1; const y0 = y1 + 24; const dispo = PIE - 160 - y0;
-      if (meses > 6) {
-        // Año largo: dos semestres, una columna por semana y el lunes arriba
-        const cel = Math.min(ANCHO / 27, (dispo / 2 - 80) / 7);
-        [0, 6].forEach((m0, i) => {
-          const y = y0 + i * (dispo / 2); const ds = r.dias.filter((d) => mes(d) >= m0 && mes(d) < m0 + 6); const corr = (ds[0].dia + 3) % 7; let ult = -1;
-          ds.forEach((d, j) => { const k = j + corr; const x = M + Math.floor(k / 7) * cel; if (mes(d) !== ult) { ult = mes(d); T(c, mayus(fMes(d.dia)).slice(0, 3), x + (k % 7 ? cel : 0), y + 34, 36, { peso: 500, max: 110 }); } celda(d, x, y + 52 + (k % 7) * cel, cel * 0.88); });
-        });
-      } else {
-        // Pocos meses: un calendario por mes
-        const cols = meses <= 2 ? 1 : 2; const filas = Math.ceil(meses / cols); const gx = 60; const mw = (ANCHO - gx * (cols - 1)) / cols; const mh = dispo / filas; const cel = Math.min(mw / 7, (mh - 74) / 6);
-        for (let i = 0; i < meses; i++) {
-          const x = M + (i % cols) * (mw + gx); const y = y0 + Math.floor(i / cols) * mh; const ds = r.dias.filter((d) => mes(d) === r.mesInicial + i); const corr = (ds[0].dia + 3) % 7;
-          T(c, mayus(fMes(ds[0].dia)), x, y + 36, 44, { max: mw }); ds.forEach((d, j) => { const k = j + corr; celda(d, x + (k % 7) * cel, y + 56 + Math.floor(k / 7) * cel, cel * 0.88); });
-        }
+      const a = cifra(c, n(r.diasActivos), M, ARRIBA, 440, 186, { color: AMARILLO }); const x = M + a.w + 36; const mx = W - M - x;
+      T(c, r.diasActivos === 1 ? 'día con entreno' : 'días con entreno', x, ARRIBA + 86, 80, { max: mx }); T(c, `de ${n(r.diasPosibles)}: el ${Math.round((r.diasActivos / r.diasPosibles) * 100)} %`, x, ARRIBA + 176, 62, { max: mx });
+      // Un calendario por mes. Cada día es una tacha reflectiva de la vía: más tiempo, más larga
+      const mes = (d) => fechaDe(d.dia).getUTCMonth(); const meses = r.mesFinal - r.mesInicial + 1; const cols = meses <= 2 ? 1 : meses <= 6 ? 2 : 3; const filas = Math.ceil(meses / cols); const y0 = ARRIBA + 228; const y1 = PIE - 118; const gx = 44;
+      const mw = (ANCHO + 24 - gx * (cols - 1)) / cols; const mh = (y1 - y0) / filas; const px = mw / 7; const py = Math.min(px, (mh - 72) / 6); const k = Math.min(1.1, px / 41, py / 29);
+      const raya = (tiempo, cx, cy) => { const w = k * (tiempo < 1800 ? 14 : tiempo < 3600 ? 22 : tiempo < 5400 ? 30 : 38); const h = Math.min(w, 22 * k); caja(c, cx - w / 2, cy - h / 2, w, h, h / 2, AMARILLO); return w; };
+      for (let i = 0; i < meses; i++) {
+        const xm = M - 12 + (i % cols) * (mw + gx); const ym = y0 + Math.floor(i / cols) * mh; const ds = r.dias.filter((d) => mes(d) === r.mesInicial + i); const corr = (ds[0].dia + 3) % 7;
+        T(c, mayus(fMes(ds[0].dia)), xm + 8, ym + 32, 38, { max: mw });
+        ds.forEach((d, j) => { const q = j + corr; const cx = xm + ((q % 7) + 0.5) * px; const cy = ym + 48 + (Math.floor(q / 7) + 0.5) * py; if (d.estado === 'activo') raya(d.tiempo, cx, cy); else if (d.estado === 'descanso') punto(c, cx, cy, 3.5, 'rgba(255,255,255,.42)'); });
       }
-      let x = M; for (const [col, t] of [['#6b5a1f', 'menos de 30 min'], ['#a98a1d', '30 a 60'], [AMARILLO, '60 a 90'], ['#fff0b0', 'más de 90']]) { caja(c, x, PIE - 124, 32, 32, 5, col); x += 44 + T(c, t, x + 44, PIE - 98, 31, { peso: 400, max: 232 }).w + 24; }
-      firma(c, r, BLANCO);
+      let xl = M; for (const [s, txt, max] of [[0, 'menos de 30 min', 250], [1800, '30 a 60', 124], [3600, '60 a 90', 124], [5400, 'más de 90', 162]]) { const w = k * (s < 1800 ? 14 : s < 3600 ? 22 : s < 5400 ? 30 : 38); raya(s, xl + w / 2, PIE - 92); xl += w + 14 + T(c, txt, xl + w + 14, PIE - 80, 34, { max }).w + 34; }
+      berma(c); firma(c, r, BLANCO);
     },
   },
   {
     id: 'constancia', titulo: 'Constancia', si: (r) => r.racha.mejor >= 2, alt: (r) => `Racha de ${r.racha.mejor} semanas seguidas. Mejor semana: ${dur(r.mejorSemana.tiempo, true)}.`,
     pintar(c, r, foto) {
       fondo(c, AMARILLO, foto); const t = foto ? BLANCO : ASFALTO; const s = r.racha;
-      const a = T(c, n(s.mejor), M - 10, ARRIBA + 330, 450, { peso: 700, color: foto ? AMARILLO : t, max: 560 });
-      const x = M + a.w + 30; const mx = W - M - x; T(c, 'semanas', x, ARRIBA + 220, 100, { color: t, max: mx }); T(c, 'seguidas', x, ARRIBA + 325, 100, { color: t, max: mx });
-      P(c, s.todas ? 'Ni una sola semana en blanco.' : s.viva ? 'Es mi racha más larga y sigue viva.' : 'Esa fue mi racha más larga.', M, ARRIBA + 430, 56, { color: t });
-      // Todas las semanas; la mejor resaltada
-      const ss = r.semanas; const alto = 370; const suelo = ARRIBA + 560 + alto; const an = ANCHO / ss.length; const tope = Math.max(...ss.map((q) => q.total)); const im = ss.findIndex((q) => q.lunes === r.mejorSemana.lunes);
-      ss.forEach((q, i) => { const h = Math.max(q.total ? 10 : 4, (alto * q.total) / tope); if (i === im) caja(c, M + i * an, suelo - h, an * 0.78, h, 0, foto ? AMARILLO : t); else conAlfa(c, foto ? 0.45 : 0.32, () => caja(c, M + i * an, suelo - h, an * 0.78, h, 0, t)); });
-      caja(c, M, suelo + 10, ANCHO, 6, 0, t);
-      let ult = -1; let libre = 0; ss.forEach((q, i) => { const d = Math.max(q.lunes, r.desde); const m = fechaDe(d).getUTCMonth(); const xx = M + i * an; if (m === ult) return; ult = m; if (xx >= libre && xx < W - M - 50) libre = xx + 6 + T(c, fMes(d).slice(0, 3), xx, suelo + 54, 30, { color: t, peso: 500, max: 90 }).w; });
-      const m = r.mejorSemana; const y = suelo + 158; T(c, `Mi mejor semana: ${dur(m.tiempo, true)}`, M, y, 74, { color: t, peso: 700 });
-      T(c, `${mayus(rangoSemana(m.lunes))}`, M, y + 66, 48, { color: t, peso: 400 }); T(c, `${plural(m.cantidad, 'entreno', 'entrenos')} en ${plural(m.dias, 'día', 'días')}${m.distancia >= 1000 ? `, ${km(m.distancia)} km` : ''}`, M, y + 124, 48, { color: t, peso: 400 });
-      firma(c, r, t, foto ? AMARILLO : ASFALTO);
+      const a = cifra(c, n(s.mejor), M, ARRIBA, 480, 330, { color: foto ? AMARILLO : t }); const x = M + a.w + 40; const mx = W - M - x;
+      T(c, 'semanas', x, ARRIBA + 224, 108, { color: t, max: mx }); T(c, 'seguidas', x, ARRIBA + 328, 108, { color: t, max: mx });
+      T(c, s.todas ? 'Ni una sola semana en blanco' : s.viva ? 'Mi racha más larga, y sigue viva' : 'Esa fue mi racha más larga', M, ARRIBA + 412, 58, { color: t });
+      // Perfil de altimetría: cada columna es una semana y la cima, la mejor
+      const ss = r.semanas; const base = PIE - 150; const cima = ARRIBA + 672; const an = W / ss.length; const tope = Math.max(...ss.map((q) => q.total)); const im = ss.findIndex((q) => q.lunes === r.mejorSemana.lunes); const hueco = Math.min(4, an * 0.16);
+      const col = foto ? AMARILLO : ASFALTO;
+      ss.forEach((q, i) => { const h = ((base - cima) * q.total) / tope; caja(c, i * an + hueco / 2, base - h, an - hueco, h, 0, i === im ? BLANCO : col); });
+      caja(c, 0, base + (foto ? 0 : 5), W, H, 0, foto ? 'rgba(18,23,21,.7)' : ASFALTO);
+      let ult = -1; let libre = 0; ss.forEach((q, i) => { const d = Math.max(q.lunes, r.desde); const m = fechaDe(d).getUTCMonth(); if (m === ult) return; ult = m; const xx = Math.max(24, i * an); if (xx < libre) return; const tarde = xx > W - 84; if (tarde && W - 84 < libre) return; libre = xx + 12 + T(c, fMes(d).slice(0, 3), tarde ? W - 24 : xx, base + 52, 34, { max: 80, al: tarde ? 'right' : 'left' }).w; });
+      // Rótulo de la cima, hacia el lado donde haya más espacio
+      const m = r.mejorSemana; const px = (im + 0.5) * an; const der = px > W / 2; const xr = der ? Math.min(W - M, px + 6) : Math.max(M, px - 6); const o = { color: t, al: der ? 'right' : 'left', max: der ? xr - M : W - M - xr };
+      caja(c, px - 3, cima - 34, 6, 34, 0, t); T(c, `Mejor semana: ${dur(m.tiempo, true)}`, xr, cima - 150, 66, o);
+      T(c, mayus(rangoSemana(m.lunes)), xr, cima - 98, 44, o); T(c, `${plural(m.cantidad, 'entreno', 'entrenos')} en ${plural(m.dias, 'día', 'días')}${m.distancia >= 1000 ? `, ${km(m.distancia)} km` : ''}`, xr, cima - 48, 44, o);
+      berma(c); firma(c, r, BLANCO);
     },
   },
   {
-    id: 'sesion', titulo: 'La más larga', alt: (r) => `Sesión más larga: ${r.larga.deporte}, ${dur(r.larga.duracion, true)}, el ${fDiaMes(r.larga.dia)}.`,
+    id: 'sesion', titulo: 'La más larga', alt: (r) => `Sesión más larga: ${r.larga.deporte}, ${dur(r.larga.duracion, true)}, el ${fDiaMes(r.larga.dia)}.${r.dura && r.dura.id !== r.larga.id ? ` La más exigente${r.sinPulso ? ' con pulso medido' : ''}: ${r.dura.deporte}, ${dur(r.dura.duracion, true)}, el ${fDiaMes(r.dura.dia)}.` : ''}`,
     pintar(c, r, foto) {
-      fondo(c, ASFALTO, foto); const l = r.larga; const col = COLOR[l.grupo]; const cx = W / 2; const R0 = 396; const cy = ARRIBA + R0;
-      // Cada vuelta del reloj es una hora
-      const horas = l.duracion / 3600; const v = Math.max(1, Math.min(8, Math.ceil(horas))); const g = Math.min(46, 190 / v - 12);
+      const l = r.larga; const d = r.dura && r.dura.id !== l.id ? r.dura : null; fondo(c, COLOR[l.grupo], foto); const t = foto ? BLANCO : ASFALTO; const pista = foto ? COLOR[l.grupo] : ASFALTO; const raya = foto ? ASFALTO : COLOR[l.grupo];
+      // Una pista vista desde arriba: cada vuelta es una hora (o más, si la sesión pasa de ocho)
+      const horas = l.duracion / 3600; const cada = Math.max(1, Math.ceil(horas / 8)); const vueltas = horas / cada; const v = Math.max(1, Math.ceil(vueltas)); const R0 = 490; const cx = W / 2; const cy = ARRIBA + 350; const g = Math.min(92, 300 / v - 10); const A = -Math.PI / 2;
       for (let i = 0; i < v; i++) {
-        const rr = R0 - g / 2 - i * (g + 12); const f = Math.max(0, Math.min(1, horas - i)); const paso = Math.PI / 30; c.lineWidth = g; c.lineCap = 'butt'; c.strokeStyle = 'rgba(255,255,255,.1)'; c.beginPath(); c.arc(cx, cy, rr, 0, 7); c.stroke();
-        c.strokeStyle = col; c.beginPath(); c.arc(cx, cy, rr, -Math.PI / 2, -Math.PI / 2 + f * 2 * Math.PI); c.stroke();
-        c.strokeStyle = 'rgba(28,33,31,.6)'; c.lineWidth = 5; c.setLineDash([rr * paso * 0.9, rr * paso * 1.1]); c.beginPath(); c.arc(cx, cy, rr, -Math.PI / 2 + paso * 0.5, -Math.PI / 2 + Math.max(paso * 0.5, f * 2 * Math.PI)); c.stroke(); c.setLineDash([]);
+        const rr = R0 - g / 2 - i * (g + 10); const f = Math.max(0, Math.min(1, vueltas - i)) * 2 * Math.PI; c.lineCap = 'butt'; c.lineWidth = g;
+        if (f < 6.28) { c.strokeStyle = foto ? 'rgba(255,255,255,.2)' : 'rgba(28,33,31,.2)'; c.beginPath(); c.arc(cx, cy, rr, 0, 7); c.stroke(); }
+        c.strokeStyle = pista; c.beginPath(); c.arc(cx, cy, rr, A, A + f); c.stroke();
+        const paso = Math.PI / 30; c.strokeStyle = raya; c.lineWidth = Math.max(4, g * 0.13); c.setLineDash([rr * paso * 0.9, rr * paso * 1.1]); c.beginPath(); c.arc(cx, cy, rr, A + paso * 0.55, A + Math.max(paso * 0.55, f)); c.stroke(); c.setLineDash([]);
       }
-      const dentro = 2 * (R0 - v * (g + 12)) - 50; const mt = Math.floor(l.duracion / 60); const h = Math.floor(mt / 60);
-      marcaDep(c, l.dep, l.grupo, cx - 40, cy - 186, 80, col); T(c, h ? `${h}:${String(mt % 60).padStart(2, '0')}` : `${mt}`, cx, cy + 62, 230, { peso: 700, al: 'center', max: dentro }); T(c, h ? 'horas' : 'minutos', cx, cy + 122, 48, { al: 'center', peso: 500, max: dentro - 90 });
-      const y = cy + R0 + 112; T(c, 'Mi sesión más larga', M, y, 92, { peso: 700 });
-      P(c, `${l.deporte}${l.distancia >= 1000 ? `, ${km(l.distancia)} km` : ''}. ${mayus(fDiaMes(l.dia))}.`, M, y + 70, 52, { color: '#d5dcd8' });
-      const d = r.dura; const yy = PIE - 214;
-      if (d && d.id !== l.id) { caja(c, M, yy - 78, ANCHO, 3, 0, 'rgba(255,255,255,.28)'); caja(c, M, yy - 44, 10, 140, 0, COLOR[d.grupo]); T(c, r.sinPulso ? 'La más exigente con pulso medido' : 'La más exigente', M + 36, yy, 58, { max: ANCHO - 36 }); T(c, `${d.deporte}${d.distancia >= 1000 ? ` de ${km(d.distancia)} km` : ''} en ${dur(d.duracion, true)}, ${fDiaMes(d.dia)}`, M + 36, yy + 48, 42, { peso: 400, color: '#d5dcd8', max: ANCHO - 36 }); T(c, `${d.fcMedia ? `Pulso medio de ${d.fcMedia}. ` : ''}Carga ${d.estimada ? 'estimada' : 'de entreno'}: ${n(d.carga)}`, M + 36, yy + 92, 36, { peso: 400, color: '#b8c2bd', max: ANCHO - 36 }); }
-      firma(c, r, BLANCO);
+      const ri = R0 - v * (g + 10); const mt = Math.floor(l.duracion / 60); const h = Math.floor(mt / 60);
+      cifra(c, h ? `${h}:${String(mt % 60).padStart(2, '0')}` : `${mt}`, cx, cy - 92, ri * 1.62, 176, { color: t, al: 'center' }); T(c, h ? 'horas' : mt === 1 ? 'minuto' : 'minutos', cx, cy + 142, 52, { color: t, al: 'center', max: ri * 1.3 });
+      const y = d ? cy + R0 + 100 : cy + R0 + 170; T(c, 'Mi sesión más larga', M, y, 100, { color: t }); marcaDep(c, l.dep, l.grupo, M - 4, y + 26, 72, t);
+      T(c, `${l.deporte}${l.distancia >= 1000 ? `, ${km(l.distancia)} km` : ''}, ${fDiaMes(l.dia)}`, M + 86, y + 80, 54, { color: t, max: ANCHO - 86 });
+      if (d) {
+        const yb = y + 124; caja(c, 0, yb, W, H - yb, 0, foto ? 'rgba(18,23,21,.6)' : ASFALTO); marcaDep(c, d.dep, d.grupo, M - 8, yb + 34, 120, COLOR[d.grupo]);
+        const xx = M + 140; const mx = W - M - xx; T(c, r.sinPulso ? 'La más exigente con pulso medido' : 'La más exigente', xx, yb + 68, 50, { max: mx });
+        T(c, `${d.deporte}${d.distancia >= 1000 ? ` de ${km(d.distancia)} km` : ''} en ${dur(d.duracion, true)}`, xx, yb + 122, 44, { max: mx }); T(c, `${mayus(fDiaMes(d.dia))}${d.fcMedia ? `, a ${d.fcMedia} pulsaciones de media` : ''}`, xx, yb + 172, 40, { max: mx });
+      }
+      if (foto || d) berma(c); firma(c, r, foto || d ? BLANCO : ASFALTO, foto || d ? AMARILLO : ASFALTO);
     },
   },
+  tarjetaMarcas('bici'), tarjetaMarcas('correr'), tarjetaMarcas('nadar'),
   {
-    id: 'marcas', titulo: 'Marcas', si: (r) => r.marcas.length, alt: (r) => `Mejores marcas de las sesiones con detalle: ${r.marcas.map((g) => `${g.nombre}${g.provisional ? ' (provisional)' : ''}: ${g.marcas.map((m) => `${m.nombre} en ${dur(m.t)}`).join(', ')}`).join('. ')}.`,
+    id: 'perfil', titulo: 'Perfil', si: (r) => r.cantidad >= 5, alt: (r) => `Mi perfil: ${r.perfil.titulo}. ${datosPerfil(r).map((x) => (x.iconos ? x.iconos.map((d) => `${d.nombre}, ${plural(d.cantidad, 'vez', 'veces')}`).join('; ') : `${x.titulo ? `${x.titulo}. ` : `${x.cifra} `}${x.texto}`)).join('. ')}.`,
     pintar(c, r, foto) {
-      fondo(c, CONCRETO, foto); const t = foto ? BLANCO : ASFALTO; const cols = foto ? COLOR : COLOR_CLARO; const gs = r.marcas; const g0 = [...gs].sort((a, b) => b.marcas.length - a.marcas.length || b.sesiones - a.sesiones)[0]; const top = g0.marcas.at(-1);
-      T(c, 'Mis mejores marcas', M, ARRIBA + 84, 104, { color: t, peso: 700 }); const parte = gs.some((g) => g.sinDetalle);
-      if (parte) T(c, 'De las sesiones con detalle', M, ARRIBA + 146, 46, { color: t, peso: 400 });
-      // Tablero con la marca principal
-      const y = ARRIBA + (parte ? 186 : 130); caja(c, M, y, ANCHO, 430, 36, ASFALTO); if (foto) borde(c, M, y, ANCHO, 430, 36, 'rgba(255,255,255,.35)', 3);
-      dibujarIcono(c, g0.grupo, M + 44, y + 38, 78, COLOR[g0.grupo]); T(c, `${top.nombre} de ${g0.nombre.toLowerCase()}`, M + 142, y + 98, 62, { max: ANCHO - 190 });
-      T(c, dur(top.t), W / 2, y + 340, 270, { peso: 700, color: AMARILLO, al: 'center', max: ANCHO - 90 }); T(c, mayus(fDiaMes(top.dia)), W / 2, y + 398, 38, { al: 'center', peso: 400, color: '#d5dcd8' });
-      const filas = []; for (const g of [g0, ...gs.filter((q) => q !== g0)]) { const ms = g.marcas.filter((m) => m !== top); if (ms.length) filas.push(...(gs.length > 1 ? [{ g }] : []), ...ms.slice(-(gs.length > 2 ? 2 : 4)).map((m) => ({ m }))); }
-      const y0 = y + 436; const pr = gs.filter((g) => g.provisional); const paso = Math.min(128, (PIE - 84 - (pr.length ? 56 : 0) - y0) / Math.max(1, filas.length)); const e = Math.min(1, paso / 84); let yy = y0;
-      for (const f of filas) { yy += paso; if (f.g) T(c, f.g.nombre, M, yy, 46 * e, { color: cols[f.g.grupo], peso: 700 }); else { T(c, f.m.nombre, M, yy, 60 * e, { color: t, peso: 500, max: 420 }); T(c, dur(f.m.t), W - M, yy, 70 * e, { color: t, al: 'right', peso: 700, max: 400 }); conAlfa(c, 0.2, () => caja(c, M, yy + 18 * e, ANCHO, 2, 0, t)); } }
-      if (pr.length) T(c, `Provisional: ${lista(pr.map((g) => `${plural(g.sinDetalle, 'sesión', 'sesiones')} de ${g.nombre.toLowerCase()}`))} sin detalle`, M, PIE - 78, 34, { color: t, peso: 400 });
-      firma(c, r, t, foto ? AMARILLO : ASFALTO);
-    },
-  },
-  {
-    id: 'perfil', titulo: 'Perfil', si: (r) => r.cantidad >= 5, alt: (r) => `Mi perfil: ${r.perfil.titulo}. ${reglasPerfil(r).map((x) => `${x[0]}: ${x[1]}`).join('. ')}.`,
-    pintar(c, r, foto) {
-      fondo(c, ASFALTO, foto); const p = r.perfil;
-      // Señal preventiva
-      const cx = W / 2; const cy = ARRIBA + 270; const L = 372; c.save(); c.translate(cx, cy); c.rotate(Math.PI / 4); caja(c, -L / 2, -L / 2, L, L, 34, AMARILLO); borde(c, -L / 2 + 15, -L / 2 + 15, L - 30, L - 30, 22, ASFALTO, 8); c.restore();
-      if (p.motivo === 'tri') { dibujarIcono(c, 'nadar', cx - 62, cy - 172, 124, ASFALTO, 2.1); dibujarIcono(c, 'bici', cx - 148, cy - 24, 134, ASFALTO, 2.1); dibujarIcono(c, 'correr', cx + 20, cy - 28, 134, ASFALTO, 2.1); } else marcaDep(c, r.deportes[0].id, r.deportes[0].grupo, cx - 120, cy - 120, 240, ASFALTO);
-      T(c, p.base, cx, ARRIBA + 690, 190, { peso: 700, al: 'center' }); if (p.cuando) T(c, p.cuando, cx, ARRIBA + 800, 110, { peso: 500, al: 'center', color: AMARILLO });
-      let y = ARRIBA + 910;
-      for (const [k, v, regla] of reglasPerfil(r)) { caja(c, M, y - 40, 8, 116, 0, AMARILLO); T(c, k, M + 34, y, 46, { peso: 700, max: ANCHO - 34 }); T(c, v, M + 34, y + 44, 38, { peso: 400, max: ANCHO - 34, color: '#e4e9e6' }); T(c, regla, M + 34, y + 80, 30, { peso: 400, max: ANCHO - 34, color: '#a9b4ae' }); y += 136; }
-      firma(c, r, BLANCO);
+      fondo(c, CONCRETO, foto); const p = r.perfil; const cx = W / 2; const cy = 580; const D2 = 520; const suelo = PIE - 72;
+      // Señal preventiva con sus placas, clavada en el borde de la vía
+      caja(c, cx - 20, cy, 40, suelo - cy, 0, foto ? '#aeb8b2' : '#7d8782');
+      const L = D2 * Math.SQRT2; c.save(); c.translate(cx, cy); c.rotate(Math.PI / 4); caja(c, -L / 2, -L / 2, L, L, 70, AMARILLO); borde(c, -L / 2 + 22, -L / 2 + 22, L - 44, L - 44, 52, ASFALTO, 14); c.restore();
+      if (p.motivo === 'tri') ['nadar', 'bici', 'correr'].forEach((g, i) => dibujarIcono(c, g, cx - 80 + (i - 1) * 176, cy - 268 + (i === 1 ? -70 : 0), 160, ASFALTO, 2)); else marcaDep(c, r.deportes[0].id, r.deportes[0].grupo, cx - 125, cy - 362, 250, ASFALTO);
+      T(c, p.base, cx, cy + 62, 200, { color: ASFALTO, al: 'center', max: 760 }); if (p.cuando) T(c, p.cuando, cx, cy + 190, 108, { color: ASFALTO, al: 'center', max: 520 });
+      if (!foto) caja(c, 0, suelo, W, H, 0, ASFALTO);
+      const xs = datosPerfil(r); const y0 = cy + D2 + 14; const alto = 128; const paso = (suelo - 14 - y0) / 3;
+      xs.forEach((d, i) => {
+        const y = y0 + i * paso; caja(c, M, y, ANCHO, alto, 22, BLANCO); borde(c, M + 8, y + 8, ANCHO - 16, alto - 16, 15, ASFALTO, 5); const m = y + alto / 2;
+        if (d.iconos) { const an = (ANCHO - 60) / d.iconos.length; d.iconos.forEach((q, j) => { const x = M + 30 + j * an; dibujarIcono(c, q.grupo, x, m - 38, 76, ASFALTO); const w = T(c, n(q.cantidad), x + 88, m + 24, 68, { color: ASFALTO, max: an - 190 }).w; T(c, q.cantidad === 1 ? 'vez' : 'veces', x + 98 + w, m + 24, 36, { color: ASFALTO, max: 90 }); }); return; }
+        if (d.titulo) { T(c, d.titulo, M + 34, m - 7, 54, { color: ASFALTO, max: ANCHO - 68 }); T(c, d.texto, M + 34, m + 40, 40, { color: ASFALTO, max: ANCHO - 68 }); return; }
+        const q = T(c, d.cifra, M + 34, m + 27, 76, { color: ASFALTO, max: 330 }); const x = M + 34 + q.w + 26; P2(c, d.texto, x, m, 46, W - M - 30 - x);
+      });
+      berma(c); firma(c, r, BLANCO);
     },
   },
   {
     id: 'resumen', titulo: 'Resumen', alt: (r) => `Mi ${r.anio}: ${dur(r.tiempo, true)}, ${km(r.distancia)} km, ${plural(r.cantidad, 'entreno', 'entrenos')}, ${plural(r.diasActivos, 'día activo', 'días activos')}.`,
     pintar(c, r, foto) {
-      fondo(c, ASFALTO, foto); const y = ARRIBA; const alto = PIE - 80 - y; const t = ASFALTO;
-      caja(c, M - 30, y, ANCHO + 60, alto, 52, AMARILLO); borde(c, M - 12, y + 18, ANCHO + 24, alto - 36, 38, t, 9);
-      const x = M + 34; const w = ANCHO - 68;
-      T(c, `Mi ${r.anio}`, x, y + 170, 156, { color: t, peso: 700, max: w - 270 }); T(c, r.cantidad >= 5 ? r.perfil.titulo : 'en movimiento', x, y + 238, 50, { color: t, peso: 500, max: w });
-      const gs = [...new Set(r.deportes.slice(0, 3).map((d) => d.grupo).filter((g) => g !== 'otros'))]; gs.forEach((g, i) => dibujarIcono(c, g, x + w - (gs.length - i) * 82 + 4, y + 84, 74, t, 2));
-      caja(c, x, y + 276, w, 5, 0, t);
-      const hs = Math.floor(r.tiempo / 3600); const datos = [hs ? [n(hs), hs === 1 ? 'hora' : 'horas'] : [n(Math.floor(r.tiempo / 60)), 'minutos'], r.distancia >= 1000 ? [km(r.distancia), 'kilómetros'] : [`${r.minutosPorSesion}`, 'minutos por entreno'], [n(r.cantidad), r.cantidad === 1 ? 'entreno' : 'entrenos'], [n(r.diasActivos), r.diasActivos === 1 ? 'día activo' : 'días activos']];
-      datos.forEach(([v, e], i) => { const cx = x + (i % 2) * (w / 2 + 14); const cy = y + 414 + Math.floor(i / 2) * 192; T(c, v, cx, cy, 128, { color: t, peso: 700, max: w / 2 - 26 }); T(c, e, cx, cy + 46, 38, { color: t, peso: 500, max: w / 2 - 26 }); });
-      // Barra de reparto por deporte
-      const yb = y + 690; caja(c, x, yb, w, 5, 0, t); T(c, 'En qué se fue el tiempo', x, yb + 62, 42, { color: t, max: w });
-      const ds = r.deportes.length <= 4 ? r.deportes : [...r.deportes.slice(0, 3), { nombre: 'Otros', parte: 1 - r.deportes.slice(0, 3).reduce((s, d) => s + d.parte, 0) }]; const pct = enteros(ds.map((q) => q.parte)); let bx = x; const alfa = [1, 0.62, 0.38, 0.2];
-      ds.forEach((q, i) => { const bw = w * q.parte; conAlfa(c, alfa[i], () => caja(c, bx, yb + 86, Math.max(3, bw - (i < ds.length - 1 ? 6 : 0)), 54, 0, t)); bx += bw; const cx = x + (i % 2) * (w / 2 + 14); const cy = yb + 194 + Math.floor(i / 2) * 52; conAlfa(c, alfa[i], () => caja(c, cx, cy - 27, 28, 28, 0, t)); T(c, `${q.nombre} ${pct[i]} %`, cx + 42, cy, 38, { color: t, peso: 500, max: w / 2 - 66 }); });
-      const yl = yb + 282; caja(c, x, yl, w, 5, 0, t); const lineas = [r.racha.mejor >= 2 && ['Racha', `${r.racha.mejor} semanas`], ['Mejor semana', dur(r.mejorSemana.tiempo, true)], ['Más larga', `${r.larga.deporte}, ${dur(r.larga.duracion, true)}`]].filter(Boolean);
-      lineas.forEach((q, i) => { const cy = yl + 68 + i * 62; T(c, q[0], x, cy, 44, { color: t, peso: 500, max: w * 0.38 }); T(c, q[1], x + w, cy, 50, { color: t, peso: 700, al: 'right', max: w * 0.6 }); });
-      firma(c, r, BLANCO);
+      fondo(c, ASFALTO, foto); const corte = 590; const t = ASFALTO; caja(c, 0, 0, W, corte, 0, AMARILLO);
+      firma(c, r, t, t, ARRIBA + 36); cifra(c, `Mi ${r.anio}`, M, ARRIBA + 78, ANCHO, 150, { color: t }); T(c, r.cantidad >= 5 ? r.perfil.titulo : 'en movimiento', M, corte - 32, 56, { color: t });
+      const hs = Math.floor(r.tiempo / 3600); const min = Math.floor(r.tiempo / 60);
+      const datos = [hs ? [n(hs), hs === 1 ? 'hora' : 'horas'] : [n(min), min === 1 ? 'minuto' : 'minutos'], r.distancia >= 1000 && [km(r.distancia), 'kilómetros'], [n(r.cantidad), r.cantidad === 1 ? 'entreno' : 'entrenos'], [n(r.diasActivos), r.diasActivos === 1 ? 'día activo' : 'días activos'], r.racha.mejor >= 2 && [n(r.racha.mejor), 'semanas seguidas']].filter(Boolean);
+      // Carriles: una cifra por carril
+      const y1 = 1356; const paso = (y1 - corte) / datos.length; const hc = Math.min(112, paso * 0.72); const an = 410;
+      datos.forEach(([v, e], i) => { const y = corte + i * paso; if (i) for (let x = -30; x < W; x += 120) caja(c, x, y - 3, 72, 6, 0, 'rgba(255,255,255,.4)'); cifra(c, v, M + an, y + (paso - hc) / 2, an, hc, { color: AMARILLO, al: 'right' }); T(c, e, M + an + 36, y + paso / 2 + 20, 60, { max: ANCHO - an - 36 }); });
+      // Reparto del tiempo: el ancho de cada columna es su parte (las mínimas, lo justo para leerse)
+      const xs = bloques(r); const pct = porcentajes(xs); const anchos = medidas(xs, W, 104); let x = 0;
+      xs.forEach((d, i) => { const w = anchos[i]; caja(c, x, y1, w - (i < xs.length - 1 ? 8 : 0), H - y1, 0, COLOR[d.grupo]); const xi = Math.max(x + 14, i ? 0 : M); const mx = x + w - 20 - xi;
+        if (w >= 110) { marcaDep(c, d.id, d.grupo, xi - 4, y1 + 24, Math.min(92, mx + 8), t); T(c, w > 420 ? `${pct[i]} del tiempo` : pct[i], xi, y1 + 176, i ? 54 : 70, { color: t, max: mx }); if (w >= 150) T(c, d.nombre, xi, y1 + 230, 38, { color: t, max: mx }); }
+        else { const m = x + w / 2; marcaDep(c, d.id, d.grupo, m - 30, y1 + 40, 60, t); T(c, pct[i], m, y1 + 176, 36, { color: t, al: 'center', max: w - 20 }); c.font = `600 ${MINIMO}px ${FUENTE}`; if (c.measureText(d.nombre).width <= w - 12) T(c, d.nombre, m, y1 + 230, MINIMO, { color: t, al: 'center', max: w - 12 }); } x += w; });
     },
   },
 ];
+/** Uno o dos renglones centrados en `m`, dentro de `max`. */
+function P2(c, t, x, m, tam, max) {
+  c.font = `600 ${tam}px ${FUENTE}`; if (c.measureText(t).width <= max) { T(c, t, x, m + tam * 0.35, tam, { color: ASFALTO, max }); return; }
+  const ws = t.split(' '); let k = 1; let mejor = Infinity; for (let i = 1; i < ws.length; i++) { const q = Math.max(c.measureText(ws.slice(0, i).join(' ')).width, c.measureText(ws.slice(i).join(' ')).width); if (q < mejor) { mejor = q; k = i; } }
+  T(c, ws.slice(0, k).join(' '), x, m - 7, tam - 4, { color: ASFALTO, max }); T(c, ws.slice(k).join(' '), x, m + 39, tam - 4, { color: ASFALTO, max });
+}
+/** Hasta tres deportes con nombre propio y el resto en una sola franja. */
+function bloques(r) {
+  const xs = r.deportes; if (xs.length <= 4) return xs; const resto = xs.slice(3);
+  const s = (k) => resto.reduce((q, d) => q + d[k], 0); const varios = resto.length === 2 ? lista(resto.map((d) => d.nombre)) : `${resto[0].nombre}, ${resto[1].nombre.toLowerCase()} y ${resto.length - 2} más`;
+  return [...xs.slice(0, 3), { id: 'varios', nombre: 'Otros', varios, grupo: 'otros', tiempo: s('tiempo'), cantidad: s('cantidad'), parte: s('parte') }];
+}
+/** Largo de cada franja, a escala; ninguna baja de `min`, para que quepa su rótulo. */
+function medidas(xs, total, min) { const fijas = xs.filter((d) => d.parte * total < min); const libre = total - fijas.length * min; const s = xs.reduce((q, d) => q + (fijas.includes(d) ? 0 : d.parte), 0); return xs.map((d) => (fijas.includes(d) ? min : (libre * d.parte) / s)); }
+/** Porcentajes para rotular: ni «0 %» de algo que hice, ni «100 %» si hubo algo más. */
+function porcentajes(xs) { return enteros(xs.map((d) => d.parte)).map((p) => (p === 0 ? '<1 %' : p === 100 && xs.length > 1 ? '>99 %' : `${p} %`)); }
 /** Porcentajes enteros que suman 100. */
 function enteros(ps) { const b = ps.map((p) => Math.floor(p * 100 + 1e-9)); const falta = 100 - b.reduce((s, x) => s + x, 0); ps.map((p, i) => [p * 100 - b[i], i]).sort((a, z) => z[0] - a[0]).slice(0, falta).forEach(([, i]) => b[i]++); return b; }
 function textoEquivalencia(r) {
@@ -270,19 +332,21 @@ function textoEquivalencia(r) {
   const resto = Math.floor(e.resto / 1000); return `La distancia de ${plural(e.n, 'maratón', 'maratones')}${resto ? `, y todavía me sobran ${resto} km` : ''}.`;
 }
 function rangoSemana(l) { const a = fechaDe(l); const b = fechaDe(l + 6); return a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()} al ${fDiaMes(l + 6)}` : `${fDiaMes(l)} al ${fDiaMes(l + 6)}`; }
-function reglasPerfil(r) {
-  const p = r.perfil; const R = REGLAS; const pct = (x) => `${Math.round(x * 100)} %`; const f = p.franjas;
-  const tri = ['nadar', 'bici', 'correr'].map((g) => r.deportes.find((d) => d.id === g)).filter(Boolean);
-  const que = { tri: ['Nado, pedaleo y corro', tri.map((d) => `${d.nombre} ${d.cantidad}`).join(', '), `Regla: ${R.sesionesDeporte} sesiones o más de cada uno`], dominio: ['Un deporte manda', `${r.deportes[0].nombre}: ${pct(r.deportes[0].parte)} del tiempo`, `Regla: ${pct(R.dominio)} del tiempo o más`], variedad: ['Me gusta variar', lista(p.frecuentes.slice(0, 4).map((d) => d.nombre)), `Regla: 3 deportes o más con ${R.sesionesDeporte} sesiones`], mixto: ['Sin un deporte dominante', `${r.deportes[0].nombre}: ${pct(r.deportes[0].parte)} del tiempo`, `Regla: ninguno llega al ${pct(R.dominio)}`] }[p.motivo];
-  const mj = r.semanaTipo.reduce((m, x, i) => (x.activos > r.semanaTipo[m].activos ? i : m), 0); const dt = r.semanaTipo[mj]; const nom = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][mj]; const varios = (x) => (/s$/.test(nom) ? nom : x === 1 ? nom : `${nom}s`);
-  return [que,
-    !p.horaFiable ? [`Mi día es el ${nom}`, `${dt.activos} de ${dt.total} ${varios(dt.total)} con entreno`, 'Regla: el día de la semana que más veces entrené'] : [p.parteFranja >= R.franja ? { mañana: 'Prefiero la mañana', tarde: 'La tarde es mía', noche: 'Entreno al final del día' }[p.franja] : 'Cualquier hora sirve', `Mañana ${f.mañana}, tarde ${f.tarde}, noche ${f.noche}`, `Regla: la mitad o más en una franja${p.conHora < r.cantidad ? `, entre los ${p.conHora} con hora registrada` : ''}`],
-    [p.constante ? 'No suelto el ritmo' : 'Voy por temporadas', `${p.semanasActivas} de ${p.semanas} semanas con entreno`, `Regla: constante desde el ${pct(R.constancia)} de las semanas`]];
+/** Los tres hechos que sostienen el perfil: qué hago, cuándo y con qué constancia. */
+function datosPerfil(r) {
+  const p = r.perfil; const pct = (x) => `${Math.round(x * 100)} %`; const p0 = r.deportes[0]; const uno = p0.nombre.toLowerCase();
+  const que = p.motivo === 'tri' ? { iconos: ['nadar', 'bici', 'correr'].map((g) => r.deportes.find((d) => d.id === g)) }
+    : p.motivo === 'variedad' ? { cifra: `${p.frecuentes.length}`, texto: `deportes que repito: ${lista(p.frecuentes.slice(0, 3).map((d) => d.nombre.toLowerCase()))}${p.frecuentes.length > 3 ? '…' : ''}` } : { cifra: porcentajes(r.deportes)[0], texto: `del tiempo fue ${uno}` };
+  const f = r.diasFuertes; const d = r.semanaTipo[f[0]]; const parejos = f.every((i) => r.semanaTipo[i].total === d.total); const veces = parejos ? `${d.activos} de ${d.total}` : `${d.activos}`; const dia = d.total === 1 ? DIAS[f[0]] : diasPlural(f[0]);
+  const conHora = p.conHora < r.cantidad ? `, entre los ${p.conHora} con hora registrada` : '';
+  const cuando = !p.horaFiable ? (f.length === 1 ? { cifra: veces, texto: `${dia} con entreno, mi día más frecuente` } : f.length <= 3 ? { titulo: mayus(lista(f.map(diasPlural))), texto: `Mis días más frecuentes: ${veces}${parejos ? '' : ' veces'} cada uno` } : { cifra: veces, texto: 'veces en mis días más frecuentes' })
+    : p.parteFranja >= REGLAS.franja ? { cifra: pct(p.parteFranja), texto: `de los entrenos, ${{ mañana: 'por la mañana', tarde: 'por la tarde', noche: 'de noche' }[p.franja]}${conHora}` } : { cifra: `${p.franjas.mañana}-${p.franjas.tarde}-${p.franjas.noche}`, texto: `mañana, tarde y noche${conHora}` };
+  return [que, cuando, { cifra: `${p.semanasActivas} de ${p.semanas}`, texto: 'semanas con entreno' }];
 }
 
 // ───────── Generación de imágenes ─────────
 export const tarjetasDe = (r) => (r.vacio ? [] : TARJETAS.filter((t) => !t.si || t.si(r)));
-let lienzo;                                                // uno solo: diez lienzos de este tamaño agotan la memoria de un iPhone
+let lienzo;                                                // uno solo: once lienzos de este tamaño agotan la memoria de un iPhone
 /** Dibuja una tarjeta y entrega el archivo listo para compartir. PNG; con foto, JPG, que pesa mucho menos. */
 export async function archivoDe(t, i, r, foto = null) {
   lienzo ||= Object.assign(document.createElement('canvas'), { width: W, height: H }); const c = lienzo.getContext('2d');
@@ -293,9 +357,10 @@ export async function archivoDe(t, i, r, foto = null) {
 }
 
 // ───────── Pantalla ─────────
-const st = { i: 0, foto: null, vFoto: 0, clave: null, items: [], turno: 0 };   // sobrevive a los redibujos de app.js por sincronización
+const st = { i: 0, foto: null, vFoto: 0, clave: null, items: [], turno: 0, desde: 0, tandas: false };   // sobrevive a los redibujos de app.js por sincronización
+const TANDA = 10;
 let salir = null; let refrescar = null;
-const soltar = () => { for (const x of st.items) if (x?.url) URL.revokeObjectURL(x.url); st.items = []; st.clave = null; st.turno++; };
+const soltar = () => { for (const x of st.items) if (x?.url) URL.revokeObjectURL(x.url); st.items = []; st.clave = null; st.desde = 0; st.turno++; };
 const mensaje = (cont, h1, titulo, texto) => { soltar(); st.foto = null; st.i = 0; cont.innerHTML = `<div class="titulo"><a class="redondo" href="#/" aria-label="Volver">${icono('atras')}</a><h1>${h1}</h1></div><div class="anual-cerrado"><i></i><h2>${titulo}</h2><p>${texto}</p><a class="btn" href="#/">Ir al inicio</a></div>`; };
 
 export function anual(cont) {
@@ -308,7 +373,7 @@ export function anual(cont) {
     <div class="an-barra" aria-hidden="true">${ts.map(() => '<i></i>').join('')}</div>
     <header><h1>Mi ${r.anio}</h1><span class="an-paso" aria-live="polite"></span><a class="redondo" href="#/" aria-label="Cerrar el resumen">${icono('cerrar')}</a></header>
     <div class="an-escena"><button type="button" class="an-flecha" data-ir="-1" aria-label="Tarjeta anterior">${icono('atras')}</button><div class="an-marco"><img alt="" draggable="false" hidden><p class="an-espera">Dibujando…</p></div><button type="button" class="an-flecha" data-ir="1" aria-label="Tarjeta siguiente">${icono('adelante')}</button></div>
-    <footer><p class="an-pista"></p><div class="an-botones"><button type="button" class="btn" data-una disabled>${icono('compartir')}Compartir esta</button><button type="button" class="btn sec" data-todas disabled>Compartir todas</button><button type="button" class="btn sec" data-bajar disabled>Descargar</button><label class="btn sec">${icono('foto')}<span></span><input type="file" class="oculto" accept="image/*"></label><button type="button" class="btn sec" data-sinfoto>Quitar foto</button></div></footer></section>`;
+    <footer><div class="an-botones"><button type="button" class="btn" data-una disabled>${icono('compartir')}Compartir esta</button><button type="button" class="btn sec" data-todas disabled>Compartir todas</button><button type="button" class="btn sec" data-bajar disabled>Descargar</button><label class="btn sec">${icono('foto')}<span></span><input type="file" class="oculto" accept="image/*"></label><button type="button" class="btn sec" data-sinfoto>Quitar foto</button></div></footer></section>`;
   const $ = (s) => cont.querySelector(s); const img = $('.an-marco img'); const marco = $('.an-marco');
 
   function mostrar() {
@@ -317,9 +382,8 @@ export function anual(cont) {
     cont.querySelectorAll('.an-barra i').forEach((b, i) => { b.className = i <= st.i ? 'si' : ''; });
     const paso = `${t.titulo}, ${st.i + 1} de ${ts.length}`; if ($('.an-paso').textContent !== paso) $('.an-paso').textContent = paso;
     $('[data-ir="-1"]').disabled = st.i === 0; $('[data-ir="1"]').disabled = st.i === ts.length - 1;
-    $('[data-una]').disabled = $('[data-bajar]').disabled = !x; $('[data-todas]').disabled = ts.some((_, i) => !st.items[i]);
+    $('[data-una]').disabled = $('[data-bajar]').disabled = !x; $('[data-todas]').disabled = ts.some((_, i) => !st.items[i]); $('[data-todas]').textContent = !st.desde ? 'Compartir todas' : ts.length - st.desde === 1 ? 'Compartir la que falta' : 'Compartir las que faltan';
     $('.an-botones label span').textContent = st.foto ? 'Cambiar foto' : 'Fondo con foto'; $('[data-sinfoto]').hidden = !st.foto;
-    const p = t.id === 'marcas' ? r.sinDetalle : []; $('.an-pista').textContent = p.length ? `Sin detalle: ${lista(p.map((q) => `${q.n} de ${q.nombre.toLowerCase()}`))}. Las marcas pueden cambiar.` : '';
   }
   const ir = (d) => { const j = Math.max(0, Math.min(ts.length - 1, st.i + d)); if (j !== st.i) { st.i = j; mostrar(); } };
   refrescar = mostrar;                                     // si app.js redibuja a mitad de la generación, los avances llegan a la pantalla nueva
@@ -352,12 +416,22 @@ export function anual(cont) {
 
   const bajar = async (fs) => { for (const [i, f] of fs.entries()) { if (i) await new Promise((ok) => { setTimeout(ok, 350); }); const u = URL.createObjectURL(f); const l = document.createElement('a'); l.href = u; l.download = f.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 10000); } };
   // Los archivos ya están hechos: share() corre dentro del mismo toque, como exige Safari
-  const compartir = (files) => {
-    if (navigator.canShare?.({ files })) navigator.share({ files }).catch((e) => { if (e.name !== 'AbortError') aviso('No se pudo abrir el menú de compartir. Usa Descargar.', true); });
-    else { bajar(files); aviso(files.length > 1 ? 'Este dispositivo no comparte varias a la vez: las estoy descargando.' : 'Este navegador no abre el menú de compartir: guardé la imagen.'); }
+  const abrir = (files) => navigator.share({ files }).then(() => true, (e) => (e.name === 'AbortError' ? null : false));   // null: la persona lo cerró
+  const compartir = async (files) => {
+    if (navigator.canShare?.({ files })) { if (await abrir(files) === false) aviso('No se pudo abrir el menú de compartir. Usa Descargar.', true); } else { bajar(files); aviso('Este navegador no abre el menú de compartir: guardé la imagen.'); }
+  };
+  // Hay menús que no aceptan más de diez archivos: si rechaza la serie completa, sale por tandas, una por toque
+  const compartirTodas = async () => {
+    const files = st.items.map((x) => x.file); const yo = st.turno; const quedan = files.slice(st.desde);
+    if (!st.tandas && navigator.canShare?.({ files })) { const ok = await abrir(files); if (ok !== false) return; if (files.length <= TANDA) { aviso('No se pudo abrir el menú de compartir. Usa Descargar.', true); return; } if (yo !== st.turno) return; st.tandas = true; refrescar?.(); aviso(`Tu celular no recibió las ${files.length} juntas. Toca otra vez: van de a ${TANDA}.`); return; }
+    const tanda = quedan.slice(0, TANDA);
+    if (!navigator.canShare?.({ files: tanda })) { bajar(files); aviso('Este dispositivo no comparte varias a la vez: las estoy descargando.'); return; }
+    st.tandas = true; const ok = await abrir(tanda); if (yo !== st.turno || ok === null) return; if (!ok) { aviso('No se pudo abrir el menú de compartir. Usa Descargar.', true); return; }
+    st.desde += TANDA; if (st.desde >= files.length) st.desde = 0; else aviso(files.length - st.desde === 1 ? 'Falta una: toca «Compartir la que falta».' : `Faltan ${files.length - st.desde}: toca «Compartir las que faltan».`);
+    refrescar?.();
   };
   $('[data-una]').onclick = () => compartir([st.items[st.i].file]);
-  $('[data-todas]').onclick = () => compartir(st.items.map((x) => x.file));
+  $('[data-todas]').onclick = compartirTodas;
   $('[data-bajar]').onclick = () => bajar([st.items[st.i].file]);
   $('input[type=file]').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return; const b = await createImageBitmap(f, { imageOrientation: 'from-image' }).catch(() => null); e.target.value = '';
