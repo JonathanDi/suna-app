@@ -10,7 +10,8 @@ import { execFileSync } from 'node:child_process';
 import { leerFit } from '../js/fit.js';
 import { procesarFit } from '../js/procesar.js';
 import { reprocesar, rehacer } from './reprocesar.mjs';
-import { leerLista, leerPulso, leerResumen, unir, leerAgenda, leerDescripcion, leerDiasPlan } from './textos.mjs';
+import { leerLista, leerPulso, leerResumen, unir, leerAgenda, leerDescripcion, leerDiasPlan, leerSueno, leerVfc } from './textos.mjs';
+import { enIngles } from '../js/deportes.js';
 
 const BASE = process.env.COROS_URL || 'https://mcpus.coros.com';
 const DATOS = process.env.DATOS || '.';
@@ -26,7 +27,7 @@ const dormir = (s) => new Promise((r) => { setTimeout(r, s * 1000); });
 
 // ───────── Credencial cifrada (AES-256-GCM) ─────────
 function clave() {
-  if (!process.env.SUNA_CLAVE || process.env.SUNA_CLAVE.length < 32) throw new Error('Falta el secreto SUNA_CLAVE (mínimo 32 caracteres).');
+  if (!process.env.SUNA_CLAVE || process.env.SUNA_CLAVE.length < 32) throw new Error('Missing SUNA_CLAVE secret (at least 32 characters).');
   return crypto.createHash('sha256').update(process.env.SUNA_CLAVE).digest();
 }
 const CREDENCIAL = 'coros-credencial.enc'; const PENDIENTE = 'coros-pendiente.enc';
@@ -46,7 +47,7 @@ function descifrar(archivo) {
 function subir(mensaje) {
   if (!CON_GIT) return;
   const git = (...a) => execFileSync('git', a, { cwd: DATOS, stdio: ['ignore', 'pipe', 'inherit'] }).toString();
-  git('add', '-A', '--', 'actividades.json', 'estado.json', 'series', 'originales', ...['plan.json', CREDENCIAL, PENDIENTE].filter((n) => fs.existsSync(f(n)) || git('ls-files', n).trim()));
+  git('add', '-A', '--', 'actividades.json', 'estado.json', 'series', 'originales', ...['plan.json', 'sueno.json', CREDENCIAL, PENDIENTE].filter((n) => fs.existsSync(f(n)) || git('ls-files', n).trim()));
   if (!git('diff', '--cached', '--name-only').trim()) return;
   git('commit', '-q', '-m', mensaje);
   for (let i = 1; ; i++) {
@@ -81,28 +82,28 @@ async function conectar() {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ client_name: 'Suna', redirect_uris: [REGRESO], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], scope: ALCANCE }),
   });
-  if (!reg.ok) throw new Error(`Coros no aceptó el registro de la app (${reg.status}): ${(await reg.text()).slice(0, 200)}`);
+  if (!reg.ok) throw new Error(`Coros rejected the app registration (${reg.status}): ${(await reg.text()).slice(0, 200)}`);
   const { client_id: cliente } = await reg.json();
   const verificador = crypto.randomBytes(48).toString('base64url'); const marca = crypto.randomBytes(18).toString('base64url');
   const vence = Date.now() + 60 * 60000;
   cifrar(PENDIENTE, { cliente, verificador, marca, vence });
   const enlace = `${BASE}/oauth2/authorize?${new URLSearchParams({ client_id: cliente, response_type: 'code', redirect_uri: REGRESO, scope: ALCANCE, state: marca, code_challenge: crypto.createHash('sha256').update(verificador).digest('base64url'), code_challenge_method: 'S256', resource: `${BASE}/mcp` })}`;
   estado({ conexion: 'esperando', enlace, vence, error: null });
-  subir('coros: esperando autorizacion');
-  console.log('Enlace de autorización publicado en estado.json.');
+  subir('coros: waiting for authorization');
+  console.log('Authorization link published in estado.json.');
 }
 async function canjear() {
   const p = descifrar(PENDIENTE);
-  if (!p || p.vence < Date.now()) throw new Error('El enlace venció. Vuelve a pulsar "Conectar Coros".');
-  if (!process.env.CODIGO || process.env.ESTADO !== p.marca) throw new Error('La autorización no corresponde al último enlace. Vuelve a pulsar "Conectar Coros".');
+  if (!p || p.vence < Date.now()) throw new Error('The link expired. Tap "Connect Coros" again.');
+  if (!process.env.CODIGO || process.env.ESTADO !== p.marca) throw new Error('The authorization doesn’t match the latest link. Tap "Connect Coros" again.');
   const r = await pedir(`${BASE}/oauth2/token`, formulario({ grant_type: 'authorization_code', code: process.env.CODIGO, redirect_uri: REGRESO, client_id: p.cliente, code_verifier: p.verificador, resource: `${BASE}/mcp` }));
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) throw new Error(`Coros rechazó la autorización (${j.error || r.status}). Vuelve a pulsar "Conectar Coros".`);
-  if (!j.refresh_token) throw new Error('Coros autorizó, pero no entregó permiso de renovación: la sincronización automática no podría continuar.');
+  if (!r.ok || !j.access_token) throw new Error(`Coros rejected the authorization (${j.error || r.status}). Tap "Connect Coros" again.`);
+  if (!j.refresh_token) throw new Error('Coros authorized but gave no refresh permission: automatic sync couldn’t continue.');
   cifrar(CREDENCIAL, { cliente: p.cliente, refresh: j.refresh_token });
   fs.rmSync(f(PENDIENTE));
   estado({ conexion: 'activa', enlace: null, vence: null, error: null });
-  subir('coros: conectado');
+  subir('coros: connected');
   return j.access_token;
 }
 
@@ -112,11 +113,11 @@ async function acceso() {
   const r = await pedir(`${BASE}/oauth2/token`, formulario({ grant_type: 'refresh_token', refresh_token: c.refresh, client_id: c.cliente }));
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.access_token) {
-    if (r.status === 400 || r.status === 401) { const e = new Error('Coros pide autorizar de nuevo. Pulsa "Conectar Coros" en la app.'); e.reconectar = true; throw e; }
-    throw new Error(`Coros no renovó el acceso (${r.status}).`);
+    if (r.status === 400 || r.status === 401) { const e = new Error('Coros needs you to authorize again. Tap "Connect Coros" in the app.'); e.reconectar = true; throw e; }
+    throw new Error(`Coros didn’t renew access (${r.status}).`);
   }
   // Si Coros rota la credencial, hay que guardarla y subirla YA: la anterior deja de servir.
-  if (j.refresh_token && j.refresh_token !== c.refresh) { cifrar(CREDENCIAL, { ...c, refresh: j.refresh_token }); subir('coros: credencial renovada'); }
+  if (j.refresh_token && j.refresh_token !== c.refresh) { cifrar(CREDENCIAL, { ...c, refresh: j.refresh_token }); subir('coros: credential renewed'); }
   return j.access_token;
 }
 
@@ -135,13 +136,13 @@ class Coros {
     });
     this.sesion = r.headers.get('mcp-session-id') || this.sesion;
     const cuerpo = await r.text();
-    if (!r.ok) throw new Error(`Coros respondió ${r.status} a ${params?.name || method}`);
+    if (!r.ok) throw new Error(`Coros returned ${r.status} for ${params?.name || method}`);
     if (aviso) return null;
     const msgs = (r.headers.get('content-type') || '').includes('event-stream')
       ? cuerpo.split(/\r?\n\r?\n/).map((e) => e.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('')).filter(Boolean).map((x) => JSON.parse(x))
       : [JSON.parse(cuerpo)];
     const m = msgs.find((x) => x.id === this.n);
-    if (!m) throw new Error('Respuesta vacía de Coros.');
+    if (!m) throw new Error('Empty response from Coros.');
     if (m.error) throw new Error(`Coros: ${m.error.message}`);
     return m.result;
   }
@@ -189,6 +190,24 @@ export async function traerPlan(c, ahora = Date.now() / 1000, todo = process.env
 }
 
 /**
+ * Sueño y VFC de cada noche → sueno.json (dato de salud: solo en el repositorio privado).
+ * La primera vez trae el historial desde SUENO_DESDE; después relee los últimos 10 días. Una noche guardada nunca se borra.
+ */
+export async function traerSueno(c, ahora = Date.now() / 1000) {
+  const doc = leerJson('sueno.json', { dias: {} }); const antes = JSON.stringify(doc);
+  const desde = doc.completo ? ahora - 10 * 86400 : Date.parse(process.env.SUENO_DESDE || '2025-01-01') / 1000;
+  const juntar = (nuevas) => { for (const [d, x] of Object.entries(nuevas)) doc.dias[d] = { ...doc.dias[d], ...x }; };
+  for (let t = desde; t <= ahora; t += 90 * 86400) juntar(leerSueno(await c.usar('querySleepOverview', { startDate: aaaammdd(t), endDate: aaaammdd(Math.min(ahora, t + 89 * 86400)) })));
+  // La VFC solo se pide donde hay noches, en tramos de 21 días
+  const primera = Object.keys(doc.dias).sort()[0];
+  if (primera) for (let t = Math.max(desde, Date.parse(primera) / 1000 + 43200); t <= ahora; t += 21 * 86400) juntar(leerVfc(await c.usar('querySleepHrv', { startDate: aaaammdd(t), endDate: aaaammdd(Math.min(ahora, t + 20 * 86400)) })));
+  if (primera) doc.completo = true;
+  doc.dias = Object.fromEntries(Object.entries(doc.dias).sort());
+  if (JSON.stringify(doc) !== antes) escribir('sueno.json', doc);
+  return Object.keys(doc.dias).length;
+}
+
+/**
  * El pulso de piscina no viene en el FIT: Coros lo da aparte, por minuto, y a veces no está cuando se baja el archivo.
  * Se vuelve a pedir para las sesiones que quedaron sin él (no gasta cupo de FIT), hasta 3 veces cada una.
  */
@@ -216,7 +235,7 @@ export async function sincronizar(token) {
   const porId = new Map(doc.items.map((a) => [a.id, a]));
   // Los objetos se modifican en su sitio: para saber si hay que escribir se compara con lo que había al leer
   let escrito = JSON.stringify(doc.items);
-  const re = reprocesar([...porId.values()], DATOS); if (re) console.log(`Recalculadas ${re} con la versión nueva.`);
+  const re = reprocesar([...porId.values()], DATOS); if (re) console.log(`Recalculated ${re} with the new version.`);
   const c = new Coros(token); await c.iniciar();
 
   // 1. Lista. La primera vez, todo; después, desde 30 días atrás (por si se subió algo tarde).
@@ -225,11 +244,11 @@ export async function sincronizar(token) {
   const crudo = await c.usar('querySportRecords', { startDate: desde, endDate: aaaammdd(ahora + 86400), limit: 3000 });
   const lista = leerLista(crudo);
   const anunciadas = Number(crudo.match(/\((\d+) records\)/)?.[1] ?? lista.length);
-  if (anunciadas !== lista.length) throw new Error(`Coros anunció ${anunciadas} actividades y se leyeron ${lista.length}: cambió el formato.`);
+  if (anunciadas !== lista.length) throw new Error(`Coros announced ${anunciadas} activities but ${lista.length} were read: the format changed.`);
   let nuevas = 0;
   for (const a of lista) {
     const previa = porId.get(a.id);
-    if (!previa) { porId.set(a.id, a); nuevas++; } else if (previa.nombre !== a.nombre) previa.nombre = a.nombre;
+    if (!previa) { porId.set(a.id, a); nuevas++; } else if (previa.nombre !== a.nombre && enIngles(previa.nombre) !== a.nombre) previa.nombre = a.nombre;   // un nombre guardado en español no se traduce
   }
   const guardar = (msg) => {
     const items = [...porId.values()].sort((x, y) => y.inicio - x.inicio);
@@ -238,12 +257,14 @@ export async function sincronizar(token) {
     subir(msg);
   };
   estado({ listaCompleta: true });
-  guardar(`coros: ${nuevas} actividad(es) nueva(s)`);
+  guardar(`coros: ${nuevas} new activity(ies)`);
 
   // El plan es un extra: si Coros no lo entrega, las actividades se siguen sincronizando.
-  try { console.log(`Plan: ${await traerPlan(c, ahora)} entrenamientos programados.`); guardar('coros: plan'); } catch (e) { console.log(`Plan no disponible: ${e.message}`); }
+  try { console.log(`Plan: ${await traerPlan(c, ahora)} planned workouts.`); guardar('coros: plan'); } catch (e) { console.log(`Plan unavailable: ${e.message}`); }
 
-  try { const k = await rellenarPulso(c, [...porId.values()]); if (k) console.log(`Pulso recuperado en ${k} sesiones.`); guardar('coros: pulso recuperado'); } catch (e) { console.log(`Pulso no disponible: ${e.message}`); }
+  try { console.log(`Sleep: ${await traerSueno(c, ahora)} nights.`); guardar('coros: sleep'); } catch (e) { console.log(`Sleep unavailable: ${e.message}`); }
+
+  try { const k = await rellenarPulso(c, [...porId.values()]); if (k) console.log(`Heart rate recovered in ${k} sessions.`); guardar('coros: heart rate recovered'); } catch (e) { console.log(`Heart rate unavailable: ${e.message}`); }
 
   // 2. Detalle (ruta, pulso y carga), de la más reciente a la más antigua, sin pasar el cupo diario de Coros.
   const hoy = aaaammdd(ahora);
@@ -259,8 +280,8 @@ export async function sincronizar(token) {
       const args = { labelId: a.id, sportType: a.tipoCoros };
       usados++;
       const url = (await c.usar('queryActivityFitFileDownloadUrls', args)).match(/https:\/\/\S+?\.fit\b/)?.[0];
-      if (!url) throw new Error('Coros no entregó el archivo FIT.');
-      const r = await pedir(url); if (!r.ok) throw new Error(`Descarga FIT: ${r.status}`);
+      if (!url) throw new Error('Coros didn’t return the FIT file.');
+      const r = await pedir(url); if (!r.ok) throw new Error(`FIT download: ${r.status}`);
       const fit = Buffer.from(await r.arrayBuffer());
       const pulso = new Map();
       for (const dia of new Set([aaaammdd(a.inicio), aaaammdd(a.inicio + a.total)])) {
@@ -273,7 +294,7 @@ export async function sincronizar(token) {
       escribir(`series/${a.id}.json`, serie);
       const u = unir(a, resumen, extra); delete u.intentos;
       porId.set(a.id, u); hechas++;
-      if (hechas % 15 === 0) { estado({ cupoDia: hoy, cupoUsado: usados }); guardar(`coros: detalle de ${hechas} actividades`); }
+      if (hechas % 15 === 0) { estado({ cupoDia: hoy, cupoUsado: usados }); guardar(`coros: details for ${hechas} activities`); }
     } catch (e) {
       fallos++; a.intentos = (a.intentos || 0) + 1;
       console.log(`  ${a.id}: ${e.message}`);
@@ -282,8 +303,8 @@ export async function sincronizar(token) {
   }
   const faltan = [...porId.values()].filter((a) => a.fuente === 'coros' && !a.detalle && (a.intentos || 0) < 4).length;
   estado({ conexion: 'activa', ultima: new Date().toISOString(), cupoDia: hoy, cupoUsado: usados, faltan, error: null });
-  guardar(`coros: ${nuevas} nueva(s), ${hechas} con detalle`);
-  console.log(`Listo: ${nuevas} nuevas, ${hechas} con detalle, ${fallos} fallos, faltan ${faltan}.`);
+  guardar(`coros: ${nuevas} new, ${hechas} with details`);
+  console.log(`Done: ${nuevas} new, ${hechas} with details, ${fallos} failed, ${faltan} left.`);
 }
 
 const orden = process.argv[2];
@@ -291,7 +312,7 @@ if (orden) {
   try {
     if (orden === 'conectar') { await conectar(); process.exit(0); }
     const token = orden === 'canjear' ? await canjear() : await acceso();
-    if (!token) { console.log('Coros aún no está conectado. Usa "Conectar Coros" en la app.'); process.exit(0); }
+    if (!token) { console.log('Coros isn’t connected yet. Use "Connect Coros" in the app.'); process.exit(0); }
     await sincronizar(token);
   } catch (e) {
     console.error(`ERROR: ${e.message}`);

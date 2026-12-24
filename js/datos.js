@@ -1,5 +1,6 @@
 // Estado de la app. Lo que escribe Coros (actividades.json, series/) solo se lee; lo que escribes tú
 // (títulos, notas, fotos, objetivos, equipo) vive en cuaderno.json. Así nunca chocan.
+import { enIngles } from './deportes.js';
 import { crearRepo, Conflicto } from './repo.js';
 import { fusionar } from './calculos.js';
 import { limpiarActividad, sinDuplicados } from './limpieza.js';
@@ -8,7 +9,7 @@ const local = ['localhost', '127.0.0.1'].includes(location.hostname);
 export const AJUSTES = { zonas: [120, 138, 156, 172], tema: 'auto', nombre: '' };
 const VACIO = () => ({ ediciones: {}, extras: {}, objetivos: {}, equipo: {}, ajustes: {} });
 
-let base = []; let cuaderno = VACIO(); let config = {}; let estado = {}; let plan = []; let cache = null;
+let base = []; let cuaderno = VACIO(); let config = {}; let estado = {}; let plan = []; let sueno = {}; let cache = null;
 export const sync = { estado: 'apagado', error: null, ultima: null, coros: false };
 const oyentes = new Set();
 export const alCambiar = (fn) => { oyentes.add(fn); return () => oyentes.delete(fn); };
@@ -23,7 +24,7 @@ const abrir = () => (bd ||= new Promise((ok, mal) => {
 }));
 async function tx(almacen, modo, fn) {
   const d = await abrir();
-  return new Promise((ok, mal) => { const t = d.transaction(almacen, modo); const r = fn(t.objectStore(almacen)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => mal(t.error || new Error('No se pudo guardar en este dispositivo.')); });
+  return new Promise((ok, mal) => { const t = d.transaction(almacen, modo); const r = fn(t.objectStore(almacen)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => mal(t.error || new Error('Couldn’t save on this device.')); });
 }
 const leer = (a, k) => tx(a, 'readonly', (s) => s.get(k));
 const poner = (a, k, v) => tx(a, 'readwrite', (s) => s.put(v, k));
@@ -32,12 +33,14 @@ const quitar = (a, k) => tx(a, 'readwrite', (s) => s.delete(k));
 export async function iniciar() {
   [base, cuaderno, config, estado] = [await leer('kv', 'base') || [], { ...VACIO(), ...(await leer('kv', 'cuaderno')) }, await leer('kv', 'config') || {}, await leer('kv', 'estado') || {}];
   plan = await leer('kv', 'plan') || [];
+  sueno = await leer('kv', 'sueno') || {};
   sync.ultima = config.ultima || null; sync.estado = config.repo ? 'listo' : 'apagado';
   if (local && !config.repo) {
     const r = await fetch('privado/actividades.json').catch(() => null);
     if (r?.ok) {
       base = (await r.json()).items; sync.estado = 'prueba';
       const p = await fetch('privado/plan.json').catch(() => null); if (p?.ok) plan = (await p.json()).dias;
+      const z = await fetch('privado/sueno.json').catch(() => null); if (z?.ok) sueno = (await z.json()).dias;
       const c = await fetch('privado/cuaderno.json').catch(() => null);
       if (c?.ok) cuaderno = { ...VACIO(), ...fusionar(cuaderno, (await c.json()).datos).out };
     }
@@ -56,6 +59,8 @@ export function actividades() {
   const todas = juntas.filter((a) => !fuera.has(a.id));
   cache = todas.map((a) => {
     const e = cuaderno.ediciones[a.id];
+    // Los nombres automáticos guardados en español se muestran en inglés; lo que hay en el repositorio no se toca
+    a = { ...a, nombre: enIngles(a.nombre) };
     if (!e) return limpiarActividad(a);
     const { u, limpiar, revisado, ...c } = e; const r = limpiarActividad(a, e);
     for (const k of Object.keys(c)) if (c[k] !== undefined && !(c[k] === null && k !== 'equipo')) r[k] = c[k];
@@ -74,6 +79,8 @@ export const ajuste = (k) => cuaderno.ajustes[k]?.v ?? AJUSTES[k];
 export const configuracion = () => ({ ...config });
 export const estadoCoros = () => estado;
 export const planeado = () => plan;
+/** Noches por día de despertar. Se unen al leer: nunca se escriben en las actividades. */
+export const dormido = () => sueno;
 
 // ───────── Escritura ─────────
 async function anotar(col, id, x) {
@@ -120,7 +127,7 @@ export async function urlFoto(ruta) {
 // ───────── Sincronización con el repositorio ─────────
 export async function configurar(repo, token) {
   if (!repo && !token) { config = {}; await poner('kv', 'config', config); sync.estado = 'apagado'; avisar('sync'); return null; }
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Escribe el repositorio como usuario/nombre.');
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Write the repository as owner/name.');
   const nombre = await crearRepo(repo, token).probar();
   config = { repo: nombre, token }; await poner('kv', 'config', config);
   return sincronizar();
@@ -129,7 +136,7 @@ export async function configurar(repo, token) {
 let enCurso = null; let otra = false; let reloj;
 const programar = () => { if (!config.repo) return; clearTimeout(reloj); reloj = setTimeout(() => sincronizar().catch(() => {}), 1500); };
 export function sincronizar() {
-  if (!config.repo) return Promise.reject(new Error('Conecta primero tu repositorio en Ajustes.'));
+  if (!config.repo) return Promise.reject(new Error('Connect your repository in Settings first.'));
   if (enCurso) { otra = true; return enCurso; }
   sync.estado = 'sincronizando'; avisar('sync');
   enCurso = ciclo().then(() => { sync.estado = 'listo'; sync.error = null; sync.ultima = config.ultima = Date.now(); return poner('kv', 'config', config); }, (e) => { sync.estado = 'error'; sync.error = e.message; throw e; })
@@ -139,14 +146,15 @@ export function sincronizar() {
 async function ciclo() {
   const repo = crearRepo(config.repo, config.token);
   for (let intento = 1; ; intento++) {
-    const cabeza = await repo.cabeza(); const antes = cabeza === config.cabeza ? null : JSON.stringify([base, plan]); const mio = JSON.stringify(cuaderno);
+    const cabeza = await repo.cabeza(); const antes = cabeza === config.cabeza ? null : JSON.stringify([base, plan, sueno]); const mio = JSON.stringify(cuaderno);
     let remoto = config.cuadernoRemoto || VACIO();
     if (cabeza !== config.cabeza) {
-      const [a, c, e, p] = await Promise.all(['actividades.json', 'cuaderno.json', 'estado.json', 'plan.json'].map((p) => repo.leer(p, cabeza).then((b) => b && b.text())));
+      const [a, c, e, p, z] = await Promise.all(['actividades.json', 'cuaderno.json', 'estado.json', 'plan.json', 'sueno.json'].map((p) => repo.leer(p, cabeza).then((b) => b && b.text())));
       if (a) base = JSON.parse(a).items;
       remoto = c ? JSON.parse(c).datos : VACIO();
       estado = e ? JSON.parse(e) : {};
       plan = p ? JSON.parse(p).dias : [];
+      sueno = z ? JSON.parse(z).dias : {};
     }
     const r = fusionar(cuaderno, remoto);
     cuaderno = { ...VACIO(), ...r.out };
@@ -160,9 +168,9 @@ async function ciclo() {
       remoto = structuredClone(cuaderno);
     }
     config.cabeza = nueva; config.cuadernoRemoto = remoto;
-    await Promise.all([poner('kv', 'base', base), poner('kv', 'cuaderno', cuaderno), poner('kv', 'estado', estado), poner('kv', 'plan', plan), poner('kv', 'config', config)]);
+    await Promise.all([poner('kv', 'base', base), poner('kv', 'cuaderno', cuaderno), poner('kv', 'estado', estado), poner('kv', 'plan', plan), poner('kv', 'sueno', sueno), poner('kv', 'config', config)]);
     // Solo se redibuja si llegó algo distinto: si no, se perderían el zoom del mapa y lo que esté abierto
-    if ((antes && antes !== JSON.stringify([base, plan])) || mio !== JSON.stringify(cuaderno)) avisar('datos');
+    if ((antes && antes !== JSON.stringify([base, plan, sueno])) || mio !== JSON.stringify(cuaderno)) avisar('datos');
     return;
   }
 }
@@ -170,7 +178,7 @@ async function ciclo() {
 /** Pide a GitHub que consulte Coros ahora y espera el resultado. */
 /** orden: 'sincronizar', 'conectar' (termina al publicarse el enlace) o 'canjear' (extra = {codigo, estado}). */
 export async function pedirCoros(orden, extra) {
-  if (sync.coros) throw new Error('Ya hay una consulta a Coros en curso.');
+  if (sync.coros) throw new Error('A Coros check is already running.');
   sync.coros = orden; avisar('sync');
   try { return await esperarCoros(orden, extra); } finally { sync.coros = false; avisar('sync'); }
 }
@@ -187,7 +195,7 @@ async function esperarCoros(orden, extra) {
     if (estado.error) throw new Error(estado.error);
     if (estado.conexion === 'activa' && JSON.stringify(estado.ultima) !== JSON.stringify(JSON.parse(antes)[0])) return estado;
   }
-  throw new Error('GitHub no terminó a tiempo. Revisa la pestaña Actions del repositorio de datos.');
+  throw new Error('GitHub didn’t finish in time. Check the Actions tab of your data repository.');
 }
 
 /** Última vez que Coros se consultó, según el repositorio. */

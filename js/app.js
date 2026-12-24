@@ -19,7 +19,7 @@ function pintar(conservar = false) {
   const y = conservar ? scrollY : actual === clave ? scrollY : alturas.get(clave) && r !== 'actividad' ? alturas.get(clave) : 0; actual = clave;
   vista.replaceChildren(cont);
   if (!conservar) for (const d of document.querySelectorAll('dialog[open]')) d.close();   // el gesto Atrás no debe dejar una hoja encima
-  Promise.resolve(fn(cont, arg)).catch((e) => { console.error(e); cont.innerHTML = `<p class="vacio">Algo falló al abrir esta pantalla: ${esc(e.message)}</p>`; });
+  Promise.resolve(fn(cont, arg)).catch((e) => { console.error(e); cont.innerHTML = `<p class="vacio">Something went wrong opening this screen: ${esc(e.message)}</p>`; });
   document.querySelectorAll('nav a').forEach((a) => { const h = a.dataset.sec || a.getAttribute('href').slice(2); if (h === (PADRE[r] || r)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   document.body.dataset.r = r || 'inicio';
   if (r === 'actividades' || r === 'registro') document.querySelector('[data-sec=historial]').href = `#/${r}`;   // Historial recuerda la última vista
@@ -33,17 +33,17 @@ function estado() {
   const s = D.sync; boton.dataset.e = s.coros ? 'sincronizando' : s.estado;
   const r = D.revisadoCoros(); const coros = D.estadoCoros().conexion === 'activa';
   const caida = D.estadoCoros().conexion === 'desconectada' && D.configuracion().repo; if (caida && !s.coros) boton.dataset.e = 'error';
-  boton.querySelector('span').textContent = s.coros ? 'Buscando en Coros' : caida ? 'Reconectar Coros' : s.estado === 'listo' && coros && r ? `Coros ${haceRato(r)}` : { apagado: 'Sin conectar', listo: 'Al día', sincronizando: 'Sincronizando', error: 'Error', prueba: 'Datos locales' }[s.estado];
-  boton.title = coros ? 'Buscar actividades nuevas en Coros' : 'Sincronizar';
+  boton.querySelector('span').textContent = s.coros ? 'Checking Coros' : caida ? 'Reconnect Coros' : s.estado === 'listo' && coros && r ? `Coros ${haceRato(r)}` : { apagado: 'Not connected', listo: 'Up to date', sincronizando: 'Syncing', error: 'Error', prueba: 'Local data' }[s.estado];
+  boton.title = coros ? 'Check Coros for new activities' : 'Sync';
 }
-const haceRato = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 2 ? 'al día' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.floor(m / 60)} h` : `hace ${Math.floor(m / 1440)} d`; };
-const llegaron = (k) => aviso(k === 1 ? 'Llegó 1 actividad nueva' : `Llegaron ${k} actividades nuevas`);
+const haceRato = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 2 ? 'up to date' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };
+const llegaron = (k) => aviso(k === 1 ? '1 new activity' : `${k} new activities`);
 setInterval(() => estado(), 60000);
 boton.onclick = () => { if (['apagado', 'prueba'].includes(D.sync.estado)) location.hash = '#/ajustes';
   // Puede que otro dispositivo ya haya reconectado: primero se mira, y solo entonces se manda a Ajustes
-  else if (D.estadoCoros().conexion === 'desconectada') D.sincronizar().then(() => { if (D.estadoCoros().conexion === 'desconectada') location.hash = '#/ajustes'; else aviso('Coros ya está conectado'); }, (e) => aviso(e.message, true)); else if (D.estadoCoros().conexion !== 'activa') D.sincronizar().then(() => aviso('Al día'), (e) => aviso(e.message, true));
-  else if (D.sync.coros) { aviso('Ya estoy buscando en Coros.'); D.sincronizar().catch(() => {}); }
-  else { aviso('Buscando en Coros. Tarda menos de un minuto.'); const antes = D.conocidas(); D.sincronizar().then(() => D.consultarCoros({ forzar: true, antes })).then((k) => { if (k) llegaron(k); else aviso('No hay actividades nuevas en Coros. ¿El reloj ya se sincronizó con la app de Coros?'); }, (e) => aviso(e.message, true)); }
+  else if (D.estadoCoros().conexion === 'desconectada') D.sincronizar().then(() => { if (D.estadoCoros().conexion === 'desconectada') location.hash = '#/ajustes'; else aviso('Coros is already connected'); }, (e) => aviso(e.message, true)); else if (D.estadoCoros().conexion !== 'activa') D.sincronizar().then(() => aviso('Up to date'), (e) => aviso(e.message, true));
+  else if (D.sync.coros) { aviso('Already checking Coros.'); D.sincronizar().catch(() => {}); }
+  else { aviso('Checking Coros. It takes less than a minute.'); const antes = D.conocidas(); D.sincronizar().then(() => D.consultarCoros({ forzar: true, antes })).then((k) => { if (k) llegaron(k); else aviso('No new activities in Coros. Has your watch synced with the Coros app?'); }, (e) => aviso(e.message, true)); }
 };
 document.querySelectorAll('[data-nueva]').forEach((b) => { b.onclick = () => editarActividad(null); });
 
@@ -56,11 +56,11 @@ if (vuelta.has('state')) {
 }
 function terminarCoros() {
   const r = JSON.parse(sessionStorage.getItem('regreso') || 'null'); if (!r) return;
-  if (!r.codigo) { sessionStorage.removeItem('regreso'); aviso('Coros no dio la autorización. Puedes intentarlo de nuevo.', true); return; }
-  if (!D.configuracion().repo) { aviso('Coros autorizó. Conecta ahora tu repositorio en esta misma página para terminar.'); return; }
+  if (!r.codigo) { sessionStorage.removeItem('regreso'); aviso('Coros didn’t grant access. You can try again.', true); return; }
+  if (!D.configuracion().repo) { aviso('Coros authorized. Now connect your repository on this page to finish.'); return; }
   sessionStorage.removeItem('regreso');
-  aviso('Coros autorizó. Trayendo tus entrenamientos…');
-  D.pedirCoros('canjear', r).then(() => aviso('Coros quedó conectado'), (e) => aviso(e.message, true));
+  aviso('Coros authorized. Fetching your workouts…');
+  D.pedirCoros('canjear', r).then(() => aviso('Coros is connected'), (e) => aviso(e.message, true));
 }
 
 await D.iniciar(); tema(); estado(); pintar(); terminarCoros();
@@ -78,5 +78,5 @@ D.sincronizarSolo(llegaron);
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const habia = Boolean(navigator.serviceWorker.controller); navigator.serviceWorker.register('sw.js');
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!habia) return; const b = document.createElement('button'); b.className = 'aviso'; b.textContent = 'Hay una versión nueva. Tocar para actualizar'; b.onclick = () => location.reload(); document.getElementById('avisos').append(b); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!habia) return; const b = document.createElement('button'); b.className = 'aviso'; b.textContent = 'New version available. Tap to update'; b.onclick = () => location.reload(); document.getElementById('avisos').append(b); });
 }

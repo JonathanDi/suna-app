@@ -31,11 +31,11 @@ export function racha(acts, hoy = hoyDia()) {
 }
 
 export const METRICAS = {
-  distancia: { nombre: 'Distancia', de: (a) => a.distancia || 0 },
-  tiempo: { nombre: 'Tiempo', de: (a) => a.duracion || 0 },
-  cantidad: { nombre: 'Actividades', de: () => 1 },
-  subida: { nombre: 'Desnivel', de: (a) => a.subida || 0 },
-  carga: { nombre: 'Carga', de: (a) => a.carga ?? cargaEstimada(a) ?? 0 },
+  distancia: { nombre: 'Distance', de: (a) => a.distancia || 0 },
+  tiempo: { nombre: 'Time', de: (a) => a.duracion || 0 },
+  cantidad: { nombre: 'Activities', de: () => 1 },
+  subida: { nombre: 'Elevation', de: (a) => a.subida || 0 },
+  carga: { nombre: 'Load', de: (a) => a.carga ?? cargaEstimada(a) ?? 0 },
 };
 export const sumar = (acts, metrica) => acts.reduce((s, a) => s + METRICAS[metrica].de(a), 0);
 export const delGrupo = (acts, g) => (!g || g === 'todos' ? acts : acts.filter((a) => deporte(a.deporte).grupo === g));
@@ -110,7 +110,7 @@ export const sinAnalizar = (acts, grupo, antesDe = Infinity) => delGrupo(acts, g
  * Sesión anterior comparable: mismo deporte (carrera, piscina o bici), 10 min o más y distancia parecida (±10 %).
  * Prefiere la que se llama igual. Dos entrenos con nombre propio distinto ("resistencia" y "recuperación") no se comparan.
  */
-const generico = (a) => /^[^\d(]*?( en .+)?$/.test(a.nombre) && a.nombre.replace(/ en .+$/, '').trim().split(' ').length === 1;
+const generico = (a) => /^[^\d(]*?( (en|in) .+)?$/.test(a.nombre) && a.nombre.replace(/ (en|in) .+$/, '').trim().split(' ').length === 1;
 const comparable = (a) => ['correr', 'piscina', 'bici'].includes(a.deporte) && a.distancia && a.duracion >= 600 && !(a.deporte === 'correr' && a.duracion / (a.distancia / 1000) > 540);
 export function parecida(a, acts) {
   if (!comparable(a)) return null;

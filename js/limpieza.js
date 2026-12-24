@@ -13,21 +13,21 @@ export function limpiarActividad(a, e = {}) {
   const r = { ...a }; const L = []; const g = deporte(a.deporte).grupo; const manual = e.distancia != null;
   if (a.alias && a.nombre) r.nombre = a.alias;
   if (a.piscina && a.ajuste && !manual) {
-    const real = a.distancia + a.piscina * a.ajuste; const m = pl(Math.abs(a.ajuste), 'largo', 'largos');
-    if (e.limpiar === false) L.push({ tipo: 'giros', estado: 'revisar', texto: `Dejaste los ${a.distancia} m del reloj, aunque ${a.ajuste > 0 ? 'parecen faltar' : 'parecen sobrar'} ${m}.` });
-    else { r.distancia = real; r.distanciaReloj = a.distancia; L.push({ tipo: 'giros', estado: 'corregido', texto: a.ajuste > 0 ? `El reloj no vio ${pl(a.ajuste, 'giro', 'giros')}: ${a.distancia} → ${real} m.` : `El reloj contó ${m} de más: ${a.distancia} → ${real} m.` }); }
+    const real = a.distancia + a.piscina * a.ajuste; const m = pl(Math.abs(a.ajuste), 'length', 'lengths');
+    if (e.limpiar === false) L.push({ tipo: 'giros', estado: 'revisar', texto: `You kept the watch’s ${a.distancia} m, though it looks like it ${a.ajuste > 0 ? 'missed' : 'overcounted by'} ${m}.` });
+    else { r.distancia = real; r.distanciaReloj = a.distancia; L.push({ tipo: 'giros', estado: 'corregido', texto: a.ajuste > 0 ? `The watch missed ${pl(a.ajuste, 'turn', 'turns')}: ${a.distancia} → ${real} m.` : `The watch counted ${m} too many: ${a.distancia} → ${real} m.` }); }
   }
-  if (a.duda && !manual) L.push({ tipo: 'giros', estado: 'revisar', texto: `${pl(a.duda, 'largo dudoso', 'largos dudosos')}: puede ser un giro mal contado o un ejercicio de técnica.` });
-  if (a.fechaReloj) L.push({ tipo: 'fecha', estado: 'corregido', texto: `Estaba en el ${a.fechaReloj}: la grabación quedó abierta varios días y se movió a la fecha en que terminó.` });
-  if (a.gps) L.push({ tipo: 'gps', estado: 'corregido', texto: `Se descontaron ${a.gps} m de saltos imposibles del GPS.` });
-  if (a.distancia && SIN_DISTANCIA.includes(a.deporte)) { delete r.distancia; L.push({ tipo: 'distancia', estado: 'corregido', texto: `Se quitó la distancia (${a.distancia} m): en ${deporte(a.deporte).nombre.toLowerCase()} no significa nada.` }); }
-  if (a.fcMax > 215 || a.fcMedia > 205) { delete r.fcMax; if (a.fcMedia > 205) delete r.fcMedia; L.push({ tipo: 'pulso', estado: 'corregido', texto: 'Se descartó un pulso imposible.' }); }
+  if (a.duda && !manual) L.push({ tipo: 'giros', estado: 'revisar', texto: `${pl(a.duda, 'doubtful length', 'doubtful lengths')}: could be a miscounted turn or a technique drill.` });
+  if (a.fechaReloj) L.push({ tipo: 'fecha', estado: 'corregido', texto: `It was dated ${a.fechaReloj}: the recording stayed open for several days, so it was moved to the date it ended.` });
+  if (a.gps) L.push({ tipo: 'gps', estado: 'corregido', texto: `Removed ${a.gps} m of impossible GPS jumps.` });
+  if (a.distancia && SIN_DISTANCIA.includes(a.deporte)) { delete r.distancia; L.push({ tipo: 'distancia', estado: 'corregido', texto: `Removed the distance (${a.distancia} m): it means nothing for ${deporte(a.deporte).nombre.toLowerCase()}.` }); }
+  if (a.fcMax > 215 || a.fcMedia > 205) { delete r.fcMax; if (a.fcMedia > 205) delete r.fcMedia; L.push({ tipo: 'pulso', estado: 'corregido', texto: 'Discarded an impossible heart rate.' }); }
 
-  if (a.an?.peg >= 0.5) { r.pulsoDudoso = true; L.push({ tipo: 'pulso', estado: 'revisar', texto: `El pulso coincide con la cadencia el ${Math.round(a.an.peg * 100)} % del tiempo: el sensor pudo contar pasos. No cuenta para los análisis de pulso.` }); }
+  if (a.an?.peg >= 0.5) { r.pulsoDudoso = true; L.push({ tipo: 'pulso', estado: 'revisar', texto: `Heart rate matches cadence ${Math.round(a.an.peg * 100)}% of the time: the sensor may have counted steps. Left out of heart rate analysis.` }); }
 
   const ritmo = r.distancia ? (g === 'nadar' ? 100 : 1000) * ((a.activo || a.duracion) / r.distancia) : null;
-  if (!manual && ritmo && ritmo < (RITMO_IMPOSIBLE[g] || 0) && a.duracion > 120) { r.ritmoDudoso = true; L.push({ tipo: 'ritmo', estado: 'revisar', texto: `Ritmo poco creíble (${Math.floor(ritmo / 60)}:${String(Math.round(ritmo % 60)).padStart(2, '0')} por ${g === 'nadar' ? '100 m' : 'km'}): la distancia seguramente está mal. No cuenta para ritmos.` }); }
-  if (a.duracion < 60 || (a.duracion < 120 && (a.distancia || 0) < 200)) { r.excluida = 'prueba'; L.push({ tipo: 'prueba', estado: 'aparte', texto: `Dura ${a.duracion} s: parece un inicio accidental o una prueba.` }); }
+  if (!manual && ritmo && ritmo < (RITMO_IMPOSIBLE[g] || 0) && a.duracion > 120) { r.ritmoDudoso = true; L.push({ tipo: 'ritmo', estado: 'revisar', texto: `Unlikely pace (${Math.floor(ritmo / 60)}:${String(Math.round(ritmo % 60)).padStart(2, '0')} per ${g === 'nadar' ? '100 m' : 'km'}): the distance is probably wrong. Left out of pace stats.` }); }
+  if (a.duracion < 60 || (a.duracion < 120 && (a.distancia || 0) < 200)) { r.excluida = 'prueba'; L.push({ tipo: 'prueba', estado: 'aparte', texto: `Lasts ${a.duracion} s: looks like an accidental start or a test.` }); }
   const V = e.revisado ? L.filter((x) => x.estado !== 'revisar') : L; if (e.revisado) { delete r.ritmoDudoso; delete r.pulsoDudoso; }
   if (V.length) r.limpieza = V;
   return r;

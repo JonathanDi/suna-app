@@ -12,22 +12,22 @@ export function crearRepo(repo, token) {
         headers: { Authorization: `Bearer ${token}`, Accept: crudo ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
       });
     } catch (e) {
-      throw new Error(navigator.onLine === false ? 'Sin conexión a internet.' : e.name === 'TimeoutError' ? 'GitHub tardó demasiado en responder.' : 'No se pudo contactar a GitHub.');
+      throw new Error(navigator.onLine === false ? 'No internet connection.' : e.name === 'TimeoutError' ? 'GitHub took too long to respond.' : 'Couldn’t reach GitHub.');
     }
     if (r.ok) return crudo ? r : r.status === 204 ? null : r.json();
     if (r.status === 404 && nulo404) return null;
-    if (r.status === 401) throw new Error('La clave de GitHub no es válida o venció. Crea otra y pégala en Ajustes.');
-    if (r.status === 429 || r.headers.get('x-ratelimit-remaining') === '0') throw new Error('GitHub limitó las peticiones. Intenta en unos minutos.');
-    if (r.status === 409 || r.status === 422) throw new Conflicto('Otro dispositivo guardó al mismo tiempo.');
-    if (r.status === 403 || r.status === 404) throw new Error('No encuentro ese repositorio o la clave no tiene acceso. Revisa el nombre y los permisos Contents y Actions.');
-    throw new Error(`GitHub respondió con un error (${r.status}).`);
+    if (r.status === 401) throw new Error('Your GitHub token is invalid or expired. Create a new one and paste it in Settings.');
+    if (r.status === 429 || r.headers.get('x-ratelimit-remaining') === '0') throw new Error('GitHub rate-limited the requests. Try again in a few minutes.');
+    if (r.status === 409 || r.status === 422) throw new Conflicto('Another device saved at the same time.');
+    if (r.status === 403 || r.status === 404) throw new Error('Repository not found or the token has no access. Check the name and the Contents and Actions permissions.');
+    throw new Error(`GitHub returned an error (${r.status}).`);
   }
   const ruta = (p) => `/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
   return {
     async probar() {
       const d = await gh('');
-      if (d.private !== true) throw new Error('Ese repositorio es público: tus rutas y tu casa quedarían a la vista. Usa uno privado.');
-      if (d.permissions && !d.permissions.push) throw new Error('El token solo puede leer. Necesita Contents: Read and write.');
+      if (d.private !== true) throw new Error('That repository is public: your routes and home would be exposed. Use a private one.');
+      if (d.permissions && !d.permissions.push) throw new Error('This token is read-only. It needs Contents: Read and write.');
       return d.full_name;
     },
     cabeza: async () => (await gh('/git/ref/heads/main')).object.sha,

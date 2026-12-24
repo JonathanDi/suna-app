@@ -46,7 +46,7 @@ const MENSAJES = { 0: 'archivo', 12: 'deporte', 18: 'sesion', 19: 'vuelta', 20: 
 export function leerFit(buffer) {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.length < 14 || String.fromCharCode(...bytes.subarray(8, 12)) !== '.FIT') throw new Error('El archivo no es un FIT válido.');
+  if (bytes.length < 14 || String.fromCharCode(...bytes.subarray(8, 12)) !== '.FIT') throw new Error('Not a valid FIT file.');
   const fin = Math.min(bytes.length, v.getUint8(0) + v.getUint32(4, true));
   const defs = {};
   const out = {};
@@ -73,7 +73,7 @@ export function leerFit(buffer) {
       continue;
     }
     const def = defs[local];
-    if (!def) throw new Error('FIT dañado: datos sin definición.');
+    if (!def) throw new Error('Damaged FIT file: data without a definition.');
     const tipo = MENSAJES[def.num];
     const tabla = CAMPOS[tipo];
     const msg = {};

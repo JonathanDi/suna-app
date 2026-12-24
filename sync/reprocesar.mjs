@@ -31,5 +31,5 @@ export function reprocesar(items, carpeta) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const d = process.env.DATOS || '.'; const p = path.join(d, 'actividades.json'); const doc = JSON.parse(fs.readFileSync(p, 'utf8'));
-  const n = reprocesar(doc.items, d); if (n) fs.writeFileSync(p, JSON.stringify(doc)); console.log(`Reprocesadas: ${n}`);
+  const n = reprocesar(doc.items, d); if (n) fs.writeFileSync(p, JSON.stringify(doc)); console.log(`Reprocessed: ${n}`);
 }

@@ -14,21 +14,21 @@ const COLOR = { nadar: '#6db3ff', correr: '#ff8a5c', bici: '#3fd49a', otros: '#f
 export function abrirCompartir(a) {
   const g = deporte(a.deporte).grupo; const pts = a.linea ? decodificar(a.linea) : null; const ra = racha(D.actividades());
   const todo = {
-    distancia: a.distancia && ['Distancia', dist(a.distancia, a.deporte)], ritmo: (() => { const r = a.distancia && ritmo(a.distancia, tiempoRitmo(a), a.deporte); return r && [r.nombre, `${r.v} ${r.u}`]; })(), tiempo: ['Tiempo', dur(a.duracion)],
-    largos: g === 'nadar' && a.piscina && a.distancia && [`Largos de ${a.piscina} m`, n(Math.round(a.distancia / a.piscina))],
-    pulso: a.fcMedia && !a.pulsoDudoso && ['Pulso medio', `${a.fcMedia} lpm`], subida: a.subida && pts && ['Desnivel', `${n(a.subida)} m`], kcal: a.kcal && ['Calorías', n(a.kcal)], racha: ra.semanas > 1 && ['Racha', `${ra.semanas} semanas`],
+    distancia: a.distancia && ['Distance', dist(a.distancia, a.deporte)], ritmo: (() => { const r = a.distancia && ritmo(a.distancia, tiempoRitmo(a), a.deporte); return r && [r.nombre, `${r.v} ${r.u}`]; })(), tiempo: ['Time', dur(a.duracion)],
+    largos: g === 'nadar' && a.piscina && a.distancia && [`${a.piscina} m lengths`, n(Math.round(a.distancia / a.piscina))],
+    pulso: a.fcMedia && !a.pulsoDudoso && ['Avg HR', `${a.fcMedia} bpm`], subida: a.subida && pts && ['Elevation', `${n(a.subida)} m`], kcal: a.kcal && ['Calories', n(a.kcal)], racha: ra.semanas > 1 && ['Streak', `${ra.semanas} weeks`],
   };
   for (const k of Object.keys(todo)) if (!todo[k]) delete todo[k];
   // Sin ruta que dibujar, las cifras son la imagen: van centradas y grandes
   const st = { tam: 'historia', fondo: 'via', estilo: pts ? 'linea' : 'centro', titulo: true, trazo: true, datos: new Set(Object.keys(todo).slice(0, 3)), foto: null, x: 0, y: 0, z: 1 };
-  const fondos = { via: 'Vía', foto: 'Foto', ...(pts ? { mapa: 'Mapa' } : {}), nada: 'Transparente' };
-  const h = hoja('Compartir', `<div class="comp"><div class="lienzo"><canvas aria-label="Vista previa"></canvas></div><div class="comp-op">
-    <p class="tenue" data-pista></p><details${innerWidth >= 700 ? ' open' : ''}><summary>Personalizar</summary><h3>Fondo</h3>${segmento('fondo', fondos, st.fondo)}<h3>Formato</h3>${segmento('tam', { historia: 'Historia', retrato: 'Retrato', cuadro: 'Cuadrado' }, st.tam)}<h3>Estilo</h3>${segmento('estilo', { centro: 'Centrado', linea: 'Línea', grande: 'Grande', senal: 'Señal' }, st.estilo)}
-    <h3>Mostrar</h3><div class="fichas">${Object.entries(todo).map(([k, v]) => `<button type="button" data-d="${k}" aria-pressed="${st.datos.has(k)}">${v[0]}</button>`).join('')}<button type="button" data-d="titulo" aria-pressed="true">Título</button>${pts ? '<button type="button" data-d="trazo" aria-pressed="true">Ruta</button>' : ''}</div>
-    <button class="btn sec" data-bajar>Guardar imagen</button></details></div></div><div class="acciones fijo"><label class="btn sec">Elegir foto<input type="file" class="oculto" accept="image/*"></label><button class="btn" data-enviar>Compartir</button></div>`, { ancha: true });
+  const fondos = { via: 'Road', foto: 'Photo', ...(pts ? { mapa: 'Map' } : {}), nada: 'Transparent' };
+  const h = hoja('Share', `<div class="comp"><div class="lienzo"><canvas aria-label="Preview"></canvas></div><div class="comp-op">
+    <p class="tenue" data-pista></p><details${innerWidth >= 700 ? ' open' : ''}><summary>Customize</summary><h3>Background</h3>${segmento('fondo', fondos, st.fondo)}<h3>Format</h3>${segmento('tam', { historia: 'Story', retrato: 'Portrait', cuadro: 'Square' }, st.tam)}<h3>Style</h3>${segmento('estilo', { centro: 'Centered', linea: 'Row', grande: 'Big', senal: 'Sign' }, st.estilo)}
+    <h3>Show</h3><div class="fichas">${Object.entries(todo).map(([k, v]) => `<button type="button" data-d="${k}" aria-pressed="${st.datos.has(k)}">${v[0]}</button>`).join('')}<button type="button" data-d="titulo" aria-pressed="true">Title</button>${pts ? '<button type="button" data-d="trazo" aria-pressed="true">Route</button>' : ''}</div>
+    <button class="btn sec" data-bajar>Save image</button></details></div></div><div class="acciones fijo"><label class="btn sec">Choose photo<input type="file" class="oculto" accept="image/*"></label><button class="btn" data-enviar>Share</button></div>`, { ancha: true });
   const cv = h.el.querySelector('canvas'); const c = cv.getContext('2d'); const teselas = new Map(); let turno = 0; let elegido = false;
 
-  async function usarFoto(blob) { st.foto = await createImageBitmap(blob, { imageOrientation: 'from-image' }).catch(() => { throw new Error('No pude leer esa imagen. Prueba con JPG o PNG.'); }); st.fondo = 'foto'; st.x = st.y = 0; st.z = 1; pintar(); }
+  async function usarFoto(blob) { st.foto = await createImageBitmap(blob, { imageOrientation: 'from-image' }).catch(() => { throw new Error('Couldn’t read that image. Try a JPG or PNG.'); }); st.fondo = 'foto'; st.x = st.y = 0; st.z = 1; pintar(); }
   if (a.fotos?.[0]) D.urlFoto(a.fotos[0]).then((u) => u && fetch(u).then((r) => r.blob()).then(usarFoto)).catch(() => {});
 
   async function pintar() {
@@ -37,7 +37,7 @@ export function abrirCompartir(a) {
     if (!elegido) st.estilo = !pts && !(st.fondo === 'foto' && st.foto) ? 'centro' : 'linea';
     const [W, H] = TAM[st.tam]; cv.width = W; cv.height = H; cv.style.aspectRatio = `${W}/${H}`;
     h.el.querySelectorAll('[data-seg]').forEach((s) => s.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === st[s.dataset.seg])));
-    h.el.querySelector('[data-pista]').textContent = st.fondo === 'foto' ? (st.foto ? 'Arrastra la foto para acomodarla; usa la rueda o pellizca para acercarla.' : 'Elige una foto para usarla de fondo.') : st.fondo === 'nada' ? 'PNG sin fondo, para ponerlo encima de tu foto en Instagram.' : 'Elige una foto tuya o compártela así.';
+    h.el.querySelector('[data-pista]').textContent = st.fondo === 'foto' ? (st.foto ? 'Drag to move the photo; scroll or pinch to zoom.' : 'Choose a photo for the background.') : st.fondo === 'nada' ? 'Transparent PNG, to place over your photo on Instagram.' : 'Choose your own photo or share it as is.';
     cv.classList.toggle('cuadros', st.fondo === 'nada');
     let trazoMapa = null;
     if (st.fondo === 'mapa') { trazoMapa = await fondoMapa(W, H); if (yo !== turno) return; }
@@ -131,9 +131,9 @@ export function abrirCompartir(a) {
   for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, (e) => { dedos.delete(e.pointerId); sep = 0; });
   cv.addEventListener('wheel', (e) => { if (st.fondo !== 'foto') return; e.preventDefault(); st.z = Math.max(1, Math.min(5, st.z * (e.deltaY < 0 ? 1.08 : 1 / 1.08))); luego(); }, { passive: false });
 
-  const archivo = () => new Promise((ok, mal) => { const png = st.fondo === 'nada'; cv.toBlob((b) => (b ? ok(new File([b], `suna-${a.id}.${png ? 'png' : 'jpg'}`, { type: b.type })) : mal(new Error('No se pudo crear la imagen.'))), png ? 'image/png' : 'image/jpeg', 0.92); });
+  const archivo = () => new Promise((ok, mal) => { const png = st.fondo === 'nada'; cv.toBlob((b) => (b ? ok(new File([b], `suna-${a.id}.${png ? 'png' : 'jpg'}`, { type: b.type })) : mal(new Error('Couldn’t create the image.'))), png ? 'image/png' : 'image/jpeg', 0.92); });
   const bajar = (f) => { const u = URL.createObjectURL(f); const l = document.createElement('a'); l.href = u; l.download = f.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
   h.el.querySelector('[data-bajar]').onclick = async () => { try { bajar(await archivo()); } catch (e) { aviso(e.message, true); } };
-  h.el.querySelector('[data-enviar]').onclick = async () => { try { const f = await archivo(); if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else { bajar(f); aviso('Este navegador no abre el menú de compartir: guardé la imagen.'); } } catch (e) { if (e.name !== 'AbortError') aviso(e.message, true); } };
+  h.el.querySelector('[data-enviar]').onclick = async () => { try { const f = await archivo(); if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }); else { bajar(f); aviso('This browser can’t open the share menu: the image was saved.'); } } catch (e) { if (e.name !== 'AbortError') aviso(e.message, true); } };
   pintar();
 }

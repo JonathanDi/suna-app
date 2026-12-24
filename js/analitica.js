@@ -59,7 +59,7 @@ export function rampa(acts, hoy = hoyDia()) {
 }
 
 // ───────── Hábitos ─────────
-export const FRANJAS = [['Madrugada', 0, 6], ['Mañana', 6, 12], ['Tarde', 12, 18], ['Noche', 18, 24]];
+export const FRANJAS = [['Early', 0, 6], ['Morning', 6, 12], ['Afternoon', 12, 18], ['Evening', 18, 24]];
 export function habitos(acts) {
   const m = Array.from({ length: 7 }, () => [0, 0, 0, 0]); const dias = Array(7).fill(0); let conHora = 0;
   const vistos = new Set();
@@ -86,7 +86,7 @@ export function anioContraAnio(acts, hoy = hoyDia()) {
 }
 
 // ───────── Carrera ─────────
-const TECNICA = /t[ée]cnica|calentamiento|vuelta a la pista/i;
+const TECNICA = /t[ée]cnica|calentamiento|vuelta a la pista|technique|warm.?up|\bdrills?\b/i;
 const ALTAS = /Bogot|Guasca/; const BAJAS = /Cali\b|San Andr|Buenaventura|Cartagena|Santa Marta/;
 /** 'altura' (≥1.500 m), 'baja' o null si no se sabe. En Bogotá el mismo pulso rinde menos: no se mezclan. */
 export const altitud = (a) => (a.an?.alt != null ? (a.an.alt >= 1500 ? 'altura' : 'baja') : BAJAS.test(a.nombre) ? 'baja' : ALTAS.test(a.nombre) ? 'altura' : null);
@@ -149,16 +149,17 @@ export function bicis(acts) {
 // ───────── Cruces: cualquier variable contra cualquier otra ─────────
 const hora = (a) => (a.sinHora ? null : (((a.inicio + (a.tz ?? -300) * 60) % 86400) / 3600));
 export const VARIABLES = {
-  ritmo: { nombre: 'Ritmo', u: '', de: (a) => (a.distancia && !a.ritmoDudoso ? (deporte(a.deporte).grupo === 'bici' ? (a.distancia / a.duracion) * 3.6 : (tiempoRitmo(a) / a.distancia) * (deporte(a.deporte).grupo === 'nadar' ? 100 : 1000)) : null) },
-  fc: { nombre: 'Pulso medio', u: 'lpm', de: (a) => (a.pulsoDudoso ? null : a.fcMedia) }, duracion: { nombre: 'Duración', u: 'min', de: (a) => a.duracion / 60 },
-  distancia: { nombre: 'Distancia', u: 'km', d: 1, de: (a) => (a.distancia ? a.distancia / 1000 : null) }, subida: { nombre: 'Desnivel', u: 'm', de: (a) => a.subida },
-  temp: { nombre: 'Temperatura del reloj', u: '°C', de: (a) => a.temp }, hora: { nombre: 'Hora de inicio', u: 'h', d: 1, de: hora },
-  descanso: { nombre: 'Días desde el entreno anterior', u: 'd', de: (a, c) => c.descanso.get(a.id) }, carga7: { nombre: 'Carga de los 7 días previos', u: '', de: (a, c) => c.carga7.get(a.id) },
-  cad: { nombre: 'Cadencia', u: 'ppm', solo: 'correr', de: (a) => (a.cad > 130 ? a.cad : null) }, swolf: { nombre: 'SWOLF', u: '', solo: 'nadar', de: (a) => a.swolf }, brz: { nombre: 'Brazadas por largo', u: '', d: 1, solo: 'nadar', de: (a) => a.brz },
-  esfuerzo: { nombre: 'Cómo te sentiste', u: '/10', de: (a) => a.esfuerzo },
+  ritmo: { nombre: 'Pace', u: '', de: (a) => (a.distancia && !a.ritmoDudoso ? (deporte(a.deporte).grupo === 'bici' ? (a.distancia / a.duracion) * 3.6 : (tiempoRitmo(a) / a.distancia) * (deporte(a.deporte).grupo === 'nadar' ? 100 : 1000)) : null) },
+  fc: { nombre: 'Avg heart rate', u: 'bpm', de: (a) => (a.pulsoDudoso ? null : a.fcMedia) }, duracion: { nombre: 'Duration', u: 'min', de: (a) => a.duracion / 60 },
+  distancia: { nombre: 'Distance', u: 'km', d: 1, de: (a) => (a.distancia ? a.distancia / 1000 : null) }, subida: { nombre: 'Elevation', u: 'm', de: (a) => a.subida },
+  temp: { nombre: 'Watch temperature', u: '°C', de: (a) => a.temp }, hora: { nombre: 'Start time', u: 'h', d: 1, de: hora },
+  descanso: { nombre: 'Days since last workout', u: 'd', de: (a, c) => c.descanso.get(a.id) }, carga7: { nombre: 'Load, previous 7 days', u: '', de: (a, c) => c.carga7.get(a.id) },
+  cad: { nombre: 'Cadence', u: 'spm', solo: 'correr', de: (a) => (a.cad > 130 ? a.cad : null) }, swolf: { nombre: 'SWOLF', u: '', solo: 'nadar', de: (a) => a.swolf }, brz: { nombre: 'Strokes per length', u: '', d: 1, solo: 'nadar', de: (a) => a.brz },
+  dormido: { nombre: 'Hours slept the night before', u: 'h', d: 1, de: (a, c) => (c.noche(a)?.min ?? null) && c.noche(a).min / 60 }, vfc: { nombre: 'HRV the night before', u: 'ms', de: (a, c) => c.noche(a)?.hrv },
+  esfuerzo: { nombre: 'Perceived effort', u: '/10', de: (a) => a.esfuerzo },
 };
-export function cruce(acts, grupo, kx, ky) {
-  const o = [...validas(acts)].sort((p, q) => p.inicio - q.inicio); const c = { descanso: new Map(), carga7: new Map() }; let prev = null; const cg = o.map((a) => [diaDe(a), a.carga ?? cargaEstimada(a) ?? null]);
+export function cruce(acts, grupo, kx, ky, noche = () => null) {
+  const o = [...validas(acts)].sort((p, q) => p.inicio - q.inicio); const c = { descanso: new Map(), carga7: new Map(), noche }; let prev = null; const cg = o.map((a) => [diaDe(a), a.carga ?? cargaEstimada(a) ?? null]);
   o.forEach((a, i) => { const d = cg[i][0]; if (prev != null) c.descanso.set(a.id, d - prev); prev = d; const v = cg.slice(0, i).filter(([q, w]) => q >= d - 7 && q < d && w != null); if (v.length) c.carga7.set(a.id, v.reduce((s, [, w]) => s + w, 0)); });
   const base = grupo === 'correr' ? corridas(acts) : grupo === 'nadar' ? piscina(acts).xs.map((p) => p.a) : grupo === 'bici' ? bicis(acts).xs.map((p) => p.a) : o;
   const p = base.map((a) => [VARIABLES[kx].de(a, c), VARIABLES[ky].de(a, c), a]).filter(([x, y]) => x != null && y != null);

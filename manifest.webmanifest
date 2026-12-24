@@ -1,2 +1,2 @@
-{ "name": "Suna", "short_name": "Suna", "description": "Registro personal de entrenamientos.", "lang": "es-CO", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#1c211f", "theme_color": "#1c211f",
+{ "name": "Suna", "short_name": "Suna", "description": "Personal training log.", "lang": "en", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#1c211f", "theme_color": "#1c211f",
   "icons": [ { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" } ] }

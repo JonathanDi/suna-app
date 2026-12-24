@@ -45,7 +45,7 @@ prueba('equivalencia exacta', () => {
 prueba('reparto suma el total y junta pista con carrera', () => {
   const a = [act('2026-03-01T08:00'), act('2026-03-02T08:00', { deporte: 'pista' }), act('2026-03-03T08:00', { deporte: 'fuerza', distancia: undefined }), act('2026-03-04T08:00', { deporte: 'rarísimo' })];
   const r = resumenAnual(a, 2026, dia('2026-03-04'));
-  assert.deepEqual(r.deportes.map((d) => [d.nombre, d.cantidad]), [['Carrera', 2], ['Fuerza', 1], ['Otros deportes', 1]]);
+  assert.deepEqual(r.deportes.map((d) => [d.nombre, d.cantidad]), [['Run', 2], ['Strength', 1], ['Other sports', 1]]);
   assert.equal(r.deportes.reduce((s, d) => s + d.tiempo, 0), sumar(a, 'tiempo'));
 });
 prueba('una marca desmentida por el promedio de una sesión sin analizar no se publica', () => {
@@ -57,13 +57,13 @@ prueba('una marca desmentida por el promedio de una sesión sin analizar no se p
 });
 prueba('perfil: reglas', () => {
   const s = (dep, n, h, mes) => Array.from({ length: n }, (_, i) => act(`2026-${mes}-${String(i + 1).padStart(2, '0')}T${h}:00`, { deporte: dep }));
-  assert.equal(resumenAnual([...s('correr', 6, '06', '03'), ...s('piscina', 6, '07', '04'), ...s('bici', 5, '19', '05')], 2026).perfil.titulo, 'Triatleta de mañana');
-  assert.equal(resumenAnual(s('correr', 6, '19', '03'), 2026).perfil.titulo, 'Corredor de noche');
-  assert.equal(resumenAnual([...s('correr', 4, '06', '03'), ...s('fuerza', 4, '13', '04'), ...s('padel', 4, '19', '05')], 2026).perfil.titulo, 'Deportista mixto a toda hora');
+  assert.equal(resumenAnual([...s('correr', 6, '06', '03'), ...s('piscina', 6, '07', '04'), ...s('bici', 5, '19', '05')], 2026).perfil.titulo, 'Triathlete in the morning');
+  assert.equal(resumenAnual(s('correr', 6, '19', '03'), 2026).perfil.titulo, 'Runner at night');
+  assert.equal(resumenAnual([...s('correr', 4, '06', '03'), ...s('fuerza', 4, '13', '04'), ...s('padel', 4, '19', '05')], 2026).perfil.titulo, 'Mixed athlete around the clock');
 });
 prueba('importadas de Strava: su hora ficticia no cuenta y no suman carga ni marcas', () => {
   const s = Array.from({ length: 6 }, (_, i) => act(`2026-02-0${i + 1}T12:00`, { fuente: 'strava', sinHora: true, detalle: undefined, distancia: 3000, duracion: 1200 }));
-  const p = resumenAnual(s, 2026, dia('2026-02-08')); assert.equal(p.perfil.titulo, 'Corredor constante'); assert.equal(p.perfil.conHora, 0); assert.equal(p.dura, null); assert.deepEqual(p.marcas, []);
+  const p = resumenAnual(s, 2026, dia('2026-02-08')); assert.equal(p.perfil.titulo, 'Runner every week'); assert.equal(p.perfil.conHora, 0); assert.equal(p.dura, null); assert.deepEqual(p.marcas, []);
   const c = Array.from({ length: 6 }, (_, i) => act(`2026-02-0${i + 1}T06:00`, { fcMedia: 150, mejores: { '1 km': 280 } }));
   assert.deepEqual(resumenAnual([...s, c[0]], 2026).marcas, []);                                                  // 6 de 7 sin detalle: muestra muy pequeña
   const r = resumenAnual([...s, ...c], 2026, dia('2026-02-08')); assert.equal(r.perfil.franjas.tarde, 0); assert.equal(r.perfil.horaFiable, false); assert.equal(r.sinPulso, 6);
@@ -105,11 +105,11 @@ prueba('marcas: una tarjeta por deporte, la de carrera antes de la de natación'
 prueba('marcas: distancias con nombre propio y sin avisos ni nombres de sesión', () => {
   const r = resumenAnual([act('2026-03-01T06:00', { distancia: 43000, duracion: 16000, mejores: { '10 km': 3000, '21,1 km': 6600, '42,2 km': 14000 } })], 2026, dia('2026-03-31'));
   const alt = tarjetasDe(r).find((t) => t.id === 'marcas-correr').alt(r);
-  assert.match(alt, /10 km en 50:00.*Media maratón en 1:50:00.*Maratón en 3:53:20/); assert.doesNotMatch(alt, /provisional|detalle|Leticia|21,1|42,2/i); assert.equal(r.marcas[0].marcas[1].nombre, '21,1 km');
+  assert.match(alt, /10 km in 50:00.*Half marathon in 1:50:00.*Marathon in 3:53:20/); assert.doesNotMatch(alt, /provisional|detail|Leticia|21[.,]1|42[.,]2/i); assert.equal(r.marcas[0].marcas[1].nombre, '21,1 km');
 });
 prueba('perfil: con empate nombra los días sin que parezca una suma', () => {
   const r = resumenAnual(['03', '08', '10', '15', '17'].map((d) => act(`2026-03-${d}T12:00`, { sinHora: true })).concat(act('2026-03-22T12:00', { sinHora: true })), 2026, dia('2026-03-23'));
-  assert.match(tarjetasDe(r).find((t) => t.id === 'perfil').alt(r), /Martes y domingos\. Mis días más frecuentes: 3 .*cada uno/);
+  assert.match(tarjetasDe(r).find((t) => t.id === 'perfil').alt(r), /Tuesdays and Sundays\. My most frequent days: 3 .*each/);
 });
 
 let mal = 0;

@@ -15,7 +15,7 @@ export function encuadre(pts, w, h, margen = 28, max = 17) {
 
 /** lineas: [{pts:[[lat,lng]…], clase}] */
 export function crearMapa(lineas, { alto = 300, extremos = false, encuadrar } = {}) {
-  const el = nodo(`<div class="mapa" style="height:${alto}px" tabindex="0" aria-label="Mapa del recorrido"><div class="teselas"></div><svg aria-hidden="true"><g></g><circle class="cursor" r="7" hidden></circle></svg><div class="mapa-zoom"><button type="button" aria-label="Acercar">+</button><button type="button" aria-label="Alejar">−</button></div><a class="credito" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>`);
+  const el = nodo(`<div class="mapa" style="height:${alto}px" tabindex="0" aria-label="Route map"><div class="teselas"></div><svg aria-hidden="true"><g></g><circle class="cursor" r="7" hidden></circle></svg><div class="mapa-zoom"><button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button></div><a class="credito" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>`);
   const capa = el.querySelector('.teselas'); const svg = el.querySelector('svg'); const g = svg.querySelector('g'); const cur = svg.querySelector('.cursor');
   const imgs = new Map(); let w = 0; let h = 0; let v = null; let cursor = null; let zDibujado = null;
 

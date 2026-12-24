@@ -69,7 +69,7 @@ export function barras(filas, op) {
   el.addEventListener('pointermove', (e) => ver(e)); el.addEventListener('pointerdown', (e) => ver(e)); el.addEventListener('pointerleave', () => { globo.hidden = true; });
   function ver(e) {
     const i = e.target.dataset?.i; if (i == null) return; const f = filas[i]; globo.hidden = false;
-    globo.innerHTML = `<b>${esc(f.titulo)}</b>${f.partes.filter((p) => p.v > 0).map((p) => `<span><i class="${p.clase}"></i>${esc(p.nombre)} <strong>${esc(op.fy(p.v))}</strong></span>`).join('') || '<span>Sin actividades</span>'}`;
+    globo.innerHTML = `<b>${esc(f.titulo)}</b>${f.partes.filter((p) => p.v > 0).map((p) => `<span><i class="${p.clase}"></i>${esc(p.nombre)} <strong>${esc(op.fy(p.v))}</strong></span>`).join('') || '<span>No activities</span>'}`;
     const cx = Number(e.target.getAttribute('x')) + Number(e.target.getAttribute('width')) / 2; globo.style.left = `${Math.max(0, Math.min(W - globo.offsetWidth, cx - globo.offsetWidth / 2))}px`;
   }
   return el;
@@ -80,7 +80,7 @@ export function tiraLargos(t, w = 320, h = 90) {
   return `<svg class="tira" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${t.map((x, i) => { const a = h * (0.3 + 0.62 * ((max - x) / (max - min || 1))); return `<rect x="${(i * p).toFixed(2)}" y="${(h - a).toFixed(1)}" width="${Math.max(1, p - 1.500).toFixed(2)}" height="${a.toFixed(1)}" rx="1"/>`; }).join('')}</svg>`;
 }
 export const leyenda = (xs) => `<div class="leyenda">${xs.map(([c, t]) => `<span><i class="${c}"></i>${esc(t)}</span>`).join('')}</div>`;
-export const tabla = (cab, filas, resumen = 'Ver como tabla') => `<details class="tabla-alt"><summary>${resumen}</summary><div class="rodar"><table><thead><tr>${cab.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${filas.map((f) => `<tr>${f.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+export const tabla = (cab, filas, resumen = 'View as table') => `<details class="tabla-alt"><summary>${resumen}</summary><div class="rodar"><table><thead><tr>${cab.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${filas.map((f) => `<tr>${f.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
 
 /**
  * Nube de puntos. pts: [{x, y, clase, titulo, id}] (hueco: true = punto sin relleno). op: {fx, fy, invertir, recta, etiqueta, nx, ny}

@@ -4,7 +4,7 @@ import { fechaDe, diaDe, hoyDia } from '../calculos.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const nodo = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-export const n = (x, d = 0) => (x == null ? '–' : x.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }));
+export const n = (x, d = 0) => (x == null ? '–' : x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
 
 export function dur(s, corto = false) {
   if (s == null) return '–';
@@ -17,20 +17,23 @@ export const dist = (m, dep) => (m == null ? '–' : (dep && deporte(dep).grupo 
 export function ritmo(m, s, dep) {
   const med = deporte(dep).medida;
   if (!m || !s || !med) return null;
-  if (med === 'velocidad') return { v: n((m / s) * 3.6, 1), u: 'km/h', nombre: 'Velocidad' };
+  if (med === 'velocidad') return { v: n((m / s) * 3.6, 1), u: 'km/h', nombre: 'Speed' };
   const base = med === 'ritmo100' ? 100 : 1000;
-  return { v: dur((s / m) * base), u: base === 100 ? '/100 m' : '/km', nombre: 'Ritmo' };
+  return { v: dur((s / m) * base), u: base === 100 ? '/100 m' : '/km', nombre: 'Pace' };
 }
+/** Las claves de las marcas se guardan como '21,1 km' o '1 milla': solo se traducen al pintar. */
+const DISTANCIAS = { '1 milla': '1 mile', '21,1 km': '21.1 km', '42,2 km': '42.2 km', '1.000 m': '1,000 m', '1.500 m': '1,500 m' };
+export const distancia = (k) => DISTANCIAS[k] || k;
 export const valorMetrica = (v, metrica, grupo) => (metrica === 'distancia' ? (grupo === 'nadar' ? `${n(v)} m` : `${n(v / 1000, 1)} km`) : metrica === 'tiempo' ? dur(v, true) : metrica === 'subida' ? `${n(v)} m` : n(v));
 
-const f = (o) => { const x = new Intl.DateTimeFormat('es-CO', { timeZone: 'UTC', ...o }); return (dia) => x.format(fechaDe(dia)); };
+const f = (o) => { const x = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...o }); return (dia) => x.format(fechaDe(dia)); };
 export const fDia = f({ day: 'numeric', month: 'short' });
 export const fDiaAnio = f({ day: 'numeric', month: 'short', year: 'numeric' });
 export const fLargo = f({ weekday: 'long', day: 'numeric', month: 'long' });
 export const fMes = f({ month: 'long', year: 'numeric' });
 export const fMesCorto = f({ month: 'short' });
-export const hora = (a) => new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date((a.inicio + (a.tz ?? -300) * 60) * 1000));
-export function cuando(a) { const d = diaDe(a); const h = hoyDia() - d; return `${h === 0 ? 'Hoy' : h === 1 ? 'Ayer' : `${fLargo(d)}${isoDe(d).slice(0, 4) !== isoDe(hoyDia()).slice(0, 4) ? ` de ${isoDe(d).slice(0, 4)}` : ''}`}${a.sinHora ? '' : `, ${hora(a)}`}`; }
+export const hora = (a) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date((a.inicio + (a.tz ?? -300) * 60) * 1000));
+export function cuando(a) { const d = diaDe(a); const h = hoyDia() - d; return `${h === 0 ? 'Today' : h === 1 ? 'Yesterday' : `${fLargo(d)}${isoDe(d).slice(0, 4) !== isoDe(hoyDia()).slice(0, 4) ? `, ${isoDe(d).slice(0, 4)}` : ''}`}${a.sinHora ? '' : ` at ${hora(a)}`}`; }
 export const isoDe = (dia) => fechaDe(dia).toISOString().slice(0, 10);
 
 const T = {
@@ -54,7 +57,7 @@ export function aviso(texto, error = false) {
 
 /** Hoja modal. Devuelve {el, cerrar}. Si hay algo escrito, tocar afuera, Esc o la X preguntan antes de descartar. */
 export function hoja(titulo, cuerpo, { ancha = false, alCerrar } = {}) {
-  const d = nodo(`<dialog class="hoja${ancha ? ' ancha' : ''}" aria-label="${esc(titulo)}"><header><h2>${esc(titulo)}</h2><button type="button" class="redondo" data-cerrar aria-label="Cerrar">${icono('cerrar')}</button></header><div class="hoja-cuerpo"></div><div class="avisos" aria-live="polite"></div></dialog>`);
+  const d = nodo(`<dialog class="hoja${ancha ? ' ancha' : ''}" aria-label="${esc(titulo)}"><header><h2>${esc(titulo)}</h2><button type="button" class="redondo" data-cerrar aria-label="Close">${icono('cerrar')}</button></header><div class="hoja-cuerpo"></div><div class="avisos" aria-live="polite"></div></dialog>`);
   const c = d.querySelector('.hoja-cuerpo'); if (typeof cuerpo === 'string') c.innerHTML = cuerpo; else c.append(cuerpo);
   const origen = document.activeElement; let sucio = false;
   document.body.append(d); d.showModal();
@@ -62,7 +65,7 @@ export function hoja(titulo, cuerpo, { ancha = false, alCerrar } = {}) {
   const intentar = () => {
     if (!sucio) { cerrar(); return; }
     if (d.querySelector('.descartar')) return;
-    const p = nodo('<div class="descartar" role="alert"><b>¿Descartar los cambios?</b><button type="button" class="btn sec" data-no>Seguir editando</button><button type="button" class="btn peligro" data-si>Descartar</button></div>');
+    const p = nodo('<div class="descartar" role="alert"><b>Discard changes?</b><button type="button" class="btn sec" data-no>Keep editing</button><button type="button" class="btn peligro" data-si>Discard</button></div>');
     d.append(p); p.querySelector('[data-no]').onclick = () => p.remove(); p.querySelector('[data-si]').onclick = cerrar; p.querySelector('[data-no]').focus();
   };
   c.addEventListener('invalid', (e) => { const p = e.target.closest('details'); if (p) p.open = true; }, true);   // un dato inválido plegado bloquearía Guardar sin explicación
@@ -76,7 +79,7 @@ export function hoja(titulo, cuerpo, { ancha = false, alCerrar } = {}) {
 export function confirmar(titulo, texto, boton) {
   return new Promise((ok) => {
     let si = false;
-    const h = hoja(titulo, `<p>${esc(texto)}</p><div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn peligro" data-si>${esc(boton)}</button></div>`, { alCerrar: () => ok(si) });
+    const h = hoja(titulo, `<p>${esc(texto)}</p><div class="acciones"><button class="btn sec" data-cerrar>Cancel</button><button class="btn peligro" data-si>${esc(boton)}</button></div>`, { alCerrar: () => ok(si) });
     h.el.querySelector('[data-si]').onclick = () => { si = true; h.cerrar(); };
   });
 }

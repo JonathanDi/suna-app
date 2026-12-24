@@ -7,13 +7,13 @@ export const disponible = (fecha = new Date()) => fecha.getMonth() === 11;
 
 export const MARATON = 42195;
 const PRINCIPALES = ['nadar', 'correr', 'bici'];
-const NOMBRE_OTRO = 'Otros deportes';
+const NOMBRE_OTRO = 'Other sports';
 
 /** Reparto por tiempo (la fuerza no tiene distancia). Carrera junta calle, pista y banda; natación junta piscina y mar. */
 function reparto(acts) {
   const m = new Map(); const total = sumar(acts, 'tiempo') || 1;
   for (const a of acts) {
-    const d = deporte(a.deporte); const k = PRINCIPALES.includes(d.grupo) ? d.grupo : d.nombre === 'Otro' ? 'otro' : a.deporte;
+    const d = deporte(a.deporte); const k = PRINCIPALES.includes(d.grupo) ? d.grupo : d.nombre === 'Other' ? 'otro' : a.deporte;
     if (!m.has(k)) m.set(k, { id: k, grupo: d.grupo, nombre: k === 'otro' ? NOMBRE_OTRO : GRUPOS[k] || d.nombre, tiempo: 0, distancia: 0, cantidad: 0 });
     const x = m.get(k); x.tiempo += a.duracion || 0; x.distancia += a.distancia || 0; x.cantidad++;
   }
@@ -56,10 +56,10 @@ export function perfil(acts, deportes, semanasActivas, semanas) {
   const frecuentes = deportes.filter((d) => d.cantidad >= R.sesionesDeporte); const primero = deportes[0];
   const tri = PRINCIPALES.every((g) => frecuentes.some((d) => d.id === g));
   const solo = primero.parte >= R.dominio;
-  const base = tri ? 'Triatleta' : solo && PRINCIPALES.includes(primero.id) ? { nadar: 'Nadador', correr: 'Corredor', bici: 'Ciclista' }[primero.id] : frecuentes.length >= 3 ? 'Todoterreno' : solo ? `Fiel a ${primero.nombre.toLowerCase()}` : 'Deportista mixto';
+  const base = tri ? 'Triathlete' : solo && PRINCIPALES.includes(primero.id) ? { nadar: 'Swimmer', correr: 'Runner', bici: 'Cyclist' }[primero.id] : frecuentes.length >= 3 ? 'All-rounder' : solo ? `${primero.nombre} devotee` : 'Mixed athlete';
   const parteSemanas = semanasActivas / semanas; const constante = parteSemanas >= R.constancia;
   const horaFiable = conHora.length >= acts.length * R.conHora;      // con pocas horas conocidas, decir "de mañana" sería adivinar
-  const cuando = horaFiable ? (parteFranja >= R.franja ? `de ${cual}` : 'a toda hora') : constante ? 'constante' : '';
+  const cuando = horaFiable ? (parteFranja >= R.franja ? { mañana: 'in the morning', tarde: 'in the afternoon', noche: 'at night' }[cual] : 'around the clock') : constante ? 'every week' : '';
   return {
     titulo: `${base} ${cuando}`.trim(), conHora: conHora.length, base, cuando, constante, horaFiable, franja: cual, parteFranja, franjas: fr, frecuentes, semanasActivas, semanas, parteSemanas,
     motivo: tri ? 'tri' : solo ? 'dominio' : frecuentes.length >= 3 ? 'variedad' : 'mixto',

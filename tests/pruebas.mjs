@@ -6,7 +6,7 @@ import { leerLista, leerPulso, leerResumen } from '../sync/textos.mjs';
 import { limpiarActividad, sinDuplicados } from '../js/limpieza.js';
 import { cumplimiento, semanaPlan } from '../js/plan.js';
 import * as an from '../js/analitica.js';
-import { nombreBonito } from '../js/deportes.js';
+import { nombreBonito, enIngles } from '../js/deportes.js';
 
 const casos = [];
 const prueba = (n, fn) => casos.push([n, fn]);
@@ -68,19 +68,24 @@ prueba('polilínea: ida y vuelta, y simplificación', () => {
 const LISTA = '"Sport Records — x (2 records)\\n===\\n\\n1. Pool Swim — 2026-01-02\\n   Location: Swim\\n   Time Window: startTimestamp=1767351600 | endTimestamp=1767354000\\n   Duration: 39:48 | Distance: 950 m\\n   Average Pace: 2:50 /km | Avg HR: 130 bpm | Calories: 1361 kcal\\n   LabelId: 11 | SportType: 300\\n\\n2. Outdoor Run — 2026-01-01\\n   Location: Cali Run\\n   Start Coordinates: 3.4, -76.5\\n   Time Window: startTimestamp=1767265200 | endTimestamp=1767272000\\n   Duration: 1:51:10 | Distance: 21.43 km\\n   Average Pace: 5:11 /km | Avg HR: 150 bpm | Calories: 1269 kcal\\n   LabelId: 12 | SportType: 100"';
 prueba('lee la lista de Coros', () => {
   const l = leerLista(LISTA); assert.equal(l.length, 2);
-  assert.equal(l[0].distancia, 950); assert.equal(l[0].nombre, 'Natación'); assert.equal(l[1].duracion, 6670); assert.equal(l[1].distancia, 21430);
-  assert.equal(l[1].nombre, 'Carrera en Cali'); assert.deepEqual(l[1].punto, [3.4, -76.5]);
+  assert.equal(l[0].distancia, 950); assert.equal(l[0].nombre, 'Swim'); assert.equal(l[1].duracion, 6670); assert.equal(l[1].distancia, 21430);
+  assert.equal(l[1].nombre, 'Run in Cali'); assert.deepEqual(l[1].punto, [3.4, -76.5]);
 });
 prueba('lee el resumen de Coros sin confundir aeróbico y anaeróbico', () => {
   const r = leerResumen('"Training Load: 107\\nAerobic TE: 2.8\\nAnaerobic TE: 1.6\\nTraining Focus: Threshold"');
-  assert.deepEqual(r, { carga: 107, te: 2.8, teAnaerobico: 1.6, enfoque: 'Umbral' });
+  assert.deepEqual(r, { carga: 107, te: 2.8, teAnaerobico: 1.6, enfoque: 'Threshold' });
 });
 prueba('lee el pulso por minuto con zona horaria', () => {
   const m = leerPulso('"Heart rate 2026-12-23 (UTC-05:00), 1-minute\\n00:00 60 - 62\\n07:00 120 110/114 90+15"');
   assert.equal(m.get(Date.parse('2026-12-23T07:00:00-05:00') / 1000), 120); assert.equal(m.get(Date.parse('2026-12-23T07:01:00-05:00') / 1000), 112);
   assert.equal(m.get(Date.parse('2026-12-23T07:02:00-05:00') / 1000), 90); assert.equal(m.size, 5);
 });
-prueba('nombres', () => { assert.equal(nombreBonito('TÉCNICA DE CARRERA', 'correr'), 'Técnica de carrera'); assert.equal(nombreBonito('Bogotá Bike de Estrada', 'bici'), 'Bici en Bogotá'); });
+prueba('nombres', () => { assert.equal(nombreBonito('TÉCNICA DE CARRERA', 'correr'), 'Técnica de carrera'); assert.equal(nombreBonito('Bogotá Bike de Estrada', 'bici'), 'Ride in Bogotá'); });
+prueba('nombres guardados en español: se reconocen y no se renombran', () => {
+  assert.equal(enIngles('Carrera en Cali'), 'Run in Cali'); assert.equal(enIngles('Bici en Bogotá'), nombreBonito('Bogotá Bike de Estrada', 'bici')); assert.equal(enIngles('Natación'), nombreBonito('Pool Swim', 'piscina')); assert.equal(enIngles('Fondo largo'), 'Fondo largo');
+  const vieja = act('2026-12-01T06:00', { nombre: 'Carrera en Leticia', distancia: 5000, duracion: 1800 }); const nueva = act('2026-12-08T06:00', { nombre: 'Run in Bogotá', distancia: 5000, duracion: 1800 });
+  assert.equal(c.parecida(nueva, [vieja, nueva]), vieja);
+});
 
 prueba('limpieza: corrige giros claros, respeta lo manual y se puede revertir', () => {
   const p = act('2026-12-01T07:00', { deporte: 'piscina', piscina: 25, distancia: 1325, duracion: 2400, activo: 2200, ajuste: 2, nombre: 'Natación' });

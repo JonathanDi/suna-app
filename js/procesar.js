@@ -18,7 +18,7 @@ export const ESFUERZOS = {
 /** @param {object} fit resultado de leerFit  @param {Map<number,number>} [fcMinuto] pulso por minuto (clave: segundos Unix del minuto) */
 export function procesarFit(fit, fcMinuto) {
   const s = (fit.sesion || [])[0];
-  if (!s) throw new Error('El archivo no tiene resumen de sesión.');
+  if (!s) throw new Error('The file has no session summary.');
   const dep = desdeFit(s.deporte, s.subdeporte);
   const act = (fit.actividad || [])[0];
   const tz = act?.local && act?.t ? Math.round((act.local - act.t) / 900) * 15 : -300;
@@ -37,7 +37,7 @@ export function procesarFit(fit, fcMinuto) {
 /** Lee un GPX (texto). Usa DOMParser: solo navegador. */
 export function procesarGpx(texto) {
   const doc = new DOMParser().parseFromString(texto, 'application/xml');
-  if (doc.querySelector('parsererror')) throw new Error('El archivo GPX no se pudo leer.');
+  if (doc.querySelector('parsererror')) throw new Error('Couldn’t read the GPX file.');
   const num = (el, sel) => { const n = [...el.getElementsByTagName('*')].find((x) => x.localName === sel); return n ? Number(n.textContent) : null; };
   let d = 0; let prev = null;
   const puntos = [...doc.getElementsByTagName('trkpt')].map((el) => {
@@ -47,7 +47,7 @@ export function procesarGpx(texto) {
     p.d = d; prev = p;
     return p;
   }).filter((p) => p.t);
-  if (puntos.length < 2) throw new Error('El GPX no tiene puntos con hora.');
+  if (puntos.length < 2) throw new Error('The GPX has no timestamped points.');
   const tipo = (doc.querySelector('trk > type')?.textContent || '').toLowerCase();
   const dep = /rid|cycl|bik|^1$/.test(tipo) ? 'bici' : /swim/.test(tipo) ? 'aguas' : /walk/.test(tipo) ? 'caminata' : /hik/.test(tipo) ? 'senderismo' : 'correr';
   const r = procesar({ dep, tz: -new Date(puntos[0].t * 1000).getTimezoneOffset(), puntos, inicio: puntos[0].t, total: puntos.at(-1).t - puntos[0].t, distancia: d });

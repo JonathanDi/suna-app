@@ -4,15 +4,15 @@ import { GRUPOS, deporte } from '../deportes.js';
 import { esc, icono, iconoDep, dist, dur, ritmo, fDia, fMes, n, segmento, alSegmento, valorMetrica } from './base.js';
 
 const filtro = { g: 'todos', q: '' };
-const titulo = (v) => `<div class="titulo"><h1>Historial</h1><div class="seg vista">${[['actividades', 'Lista'], ['registro', 'Calendario']].map(([h, t]) => `<a href="#/${h}"${h === v ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div></div>`;
+const titulo = (v) => `<div class="titulo"><h1>History</h1><div class="seg vista">${[['actividades', 'List'], ['registro', 'Calendar']].map(([h, t]) => `<a href="#/${h}"${h === v ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div></div>`;
 export function lista(cont) {
-  cont.innerHTML = `${titulo('actividades')}<div class="filtros"><input type="search" placeholder="Buscar por nombre o nota" aria-label="Buscar" value="${esc(filtro.q)}">${segmento('g', { todos: 'Todas', ...GRUPOS }, filtro.g)}</div><div class="res"></div>`;
+  cont.innerHTML = `${titulo('actividades')}<div class="filtros"><input type="search" placeholder="Search by name or note" aria-label="Search" value="${esc(filtro.q)}">${segmento('g', { todos: 'All', ...GRUPOS }, filtro.g)}</div><div class="res"></div>`;
   const res = cont.querySelector('.res');
   const pintar = () => {
     const q = filtro.q.trim().toLowerCase();
     const xs = delGrupo(D.actividades(), filtro.g).filter((a) => !q || `${a.nombre} ${a.nota || ''} ${deporte(a.deporte).nombre}`.toLowerCase().includes(q));
     const meses = Map.groupBy ? Map.groupBy(xs, (a) => mesDe(diaDe(a))) : xs.reduce((m, a) => { const k = mesDe(diaDe(a)); if (!m.has(k)) m.set(k, []); m.get(k).push(a); return m; }, new Map());
-    res.innerHTML = xs.length ? [...meses].map(([m, ys]) => `<section class="mes"><h2>${fMes(diaDesdeISO(`${m}-01`))}<small>${ys.length} · ${dur(sumar(ys, 'tiempo'), true)}${filtro.g !== 'todos' && filtro.g !== 'otros' ? ` · ${valorMetrica(sumar(ys, 'distancia'), 'distancia', filtro.g)}` : ''}</small></h2><ul class="filas">${ys.map(fila).join('')}</ul></section>`).join('') : (D.actividades().length ? '<p class="vacio">Nada coincide con ese filtro.</p>' : '<div class="vacio"><p>Aún no hay entrenamientos.</p><a class="btn" href="#/ajustes">Conectar Coros</a></div>');
+    res.innerHTML = xs.length ? [...meses].map(([m, ys]) => `<section class="mes"><h2>${fMes(diaDesdeISO(`${m}-01`))}<small>${ys.length} · ${dur(sumar(ys, 'tiempo'), true)}${filtro.g !== 'todos' && filtro.g !== 'otros' ? ` · ${valorMetrica(sumar(ys, 'distancia'), 'distancia', filtro.g)}` : ''}</small></h2><ul class="filas">${ys.map(fila).join('')}</ul></section>`).join('') : (D.actividades().length ? '<p class="vacio">Nothing matches that filter.</p>' : '<div class="vacio"><p>No workouts yet.</p><a class="btn" href="#/ajustes">Connect Coros</a></div>');
   };
   cont.querySelector('input').oninput = (e) => { filtro.q = e.target.value; pintar(); };
   alSegmento(cont, (_, v) => { filtro.g = v; cont.querySelectorAll('[data-seg] button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v)); pintar(); });
@@ -20,7 +20,7 @@ export function lista(cont) {
 }
 export function fila(a) {
   const r = a.distancia ? ritmo(a.distancia, tiempoRitmo(a), a.deporte) : null;
-  return `<li><a href="#/actividad/${a.id}">${iconoDep(a.deporte)}<span class="f-n"><b>${esc(a.nombre)}</b><small>${fDia(diaDe(a))}${r ? `<span class="movil"> · ${r.v} ${r.u}</span>` : ''}</small></span><span class="f-d">${a.distancia ? dist(a.distancia, a.deporte) : ''}</span><span class="f-r">${r ? `${r.v} ${r.u}` : ''}</span><span class="f-t">${dur(a.duracion)}</span><span class="f-c">${a.fcMedia ? `${a.fcMedia} lpm` : ''}</span></a></li>`;
+  return `<li><a href="#/actividad/${a.id}">${iconoDep(a.deporte)}<span class="f-n"><b>${esc(a.nombre)}</b><small>${fDia(diaDe(a))}${r ? `<span class="movil"> · ${r.v} ${r.u}</span>` : ''}</small></span><span class="f-d">${a.distancia ? dist(a.distancia, a.deporte) : ''}</span><span class="f-r">${r ? `${r.v} ${r.u}` : ''}</span><span class="f-t">${dur(a.duracion)}</span><span class="f-c">${a.fcMedia ? `${a.fcMedia} bpm` : ''}</span></a></li>`;
 }
 
 // ───────── Registro: semanas con un círculo por día (tamaño = duración) ─────────
@@ -32,12 +32,12 @@ export function registro(cont) {
     const r = racha(D.actividades()); let mesPrev = '';
     const filas = Array.from({ length: reg.semanas }, (_, i) => ult - 7 * i).map((l) => {
       const xs = acts.filter((a) => lunesDe(diaDe(a)) === l); const mes = fMes(l + 6); const cab = mes !== mesPrev ? `<h2>${mes}</h2>` : ''; mesPrev = mes;
-      return `${cab}<div class="semana${r.inicio != null && l >= r.inicio ? ' en-racha' : ''}"><div class="s-tot"><b>${dur(sumar(xs, 'tiempo'), true)}</b><small>${fDia(l)} a ${fDia(l + 6)}</small></div><ol>${Array.from({ length: 7 }, (_, d) => {
+      return `${cab}<div class="semana${r.inicio != null && l >= r.inicio ? ' en-racha' : ''}"><div class="s-tot"><b>${dur(sumar(xs, 'tiempo'), true)}</b><small>${fDia(l)} – ${fDia(l + 6)}</small></div><ol>${Array.from({ length: 7 }, (_, d) => {
         const ys = (porDia.get(l + d) || []).slice().sort((x, y) => y.duracion - x.duracion); const t = sumar(ys, 'tiempo'); const px = t ? Math.round(24 + Math.min(1, Math.sqrt(t / 7200)) * 18) : 0;
-        return `<li class="${l + d === hoy ? 'hoy' : ''}${l + d > hoy ? ' futuro' : ''}">${ys.length ? `<a class="punto g-${deporte(ys[0].deporte).grupo}" style="--p:${px}px" href="${ys.length === 1 ? `#/actividad/${ys[0].id}` : `#/dia/${l + d}`}" aria-label="${fDia(l + d)}: ${ys.map((a) => esc(a.nombre)).join(', ')}">${icono(deporte(ys[0].deporte).grupo)}</a>` : '<i></i>'}<span>${'LMXJVSD'[d]}${ys.length > 1 ? ` ×${ys.length}` : ''}</span></li>`;
+        return `<li class="${l + d === hoy ? 'hoy' : ''}${l + d > hoy ? ' futuro' : ''}">${ys.length ? `<a class="punto g-${deporte(ys[0].deporte).grupo}" style="--p:${px}px" href="${ys.length === 1 ? `#/actividad/${ys[0].id}` : `#/dia/${l + d}`}" aria-label="${fDia(l + d)}: ${ys.map((a) => esc(a.nombre)).join(', ')}">${icono(deporte(ys[0].deporte).grupo)}</a>` : '<i></i>'}<span>${'MTWTFSS'[d]}${ys.length > 1 ? ` ×${ys.length}` : ''}</span></li>`;
       }).join('')}</ol></div>`;
     }).join('');
-    cont.innerHTML = `${titulo('registro')}${segmento('g', { todos: 'Todas', ...GRUPOS }, filtro.g)}<p class="tenue">Círculo más grande, más tiempo entrenado. La franja amarilla marca tu racha.</p><div class="leyenda">${Object.entries(GRUPOS).map(([k, t]) => `<span class="g-${k}"><i style="background:var(--dep)"></i>${t}</span>`).join('')}</div><div class="registro">${filas}</div><button class="btn sec ancho" data-mas>Ver semanas anteriores</button>`;
+    cont.innerHTML = `${titulo('registro')}${segmento('g', { todos: 'All', ...GRUPOS }, filtro.g)}<p class="tenue">Bigger circle, more training time. The yellow stripe marks your streak.</p><div class="leyenda">${Object.entries(GRUPOS).map(([k, t]) => `<span class="g-${k}"><i style="background:var(--dep)"></i>${t}</span>`).join('')}</div><div class="registro">${filas}</div><button class="btn sec ancho" data-mas>Show earlier weeks</button>`;
     cont.querySelector('[data-mas]').onclick = () => { const k = reg.semanas; reg.semanas += 14; pintar(); const s = cont.querySelectorAll('.semana')[k]; s.tabIndex = -1; s.focus({ preventScroll: true }); };
   };
   if (!cont.dataset.reg) { cont.dataset.reg = 1; alSegmento(cont, (s, v) => { if (location.hash.startsWith('#/registro')) { filtro.g = v; pintar(); } }); }
@@ -45,5 +45,5 @@ export function registro(cont) {
 }
 export function dia(cont, d) {
   const xs = D.actividades().filter((a) => diaDe(a) === Number(d));
-  cont.innerHTML = `<div class="titulo"><a class="redondo" href="#/registro" aria-label="Volver">${icono('atras')}</a><h1>${fDia(Number(d))}</h1></div><ul class="filas">${xs.map(fila).join('')}</ul>`;
+  cont.innerHTML = `<div class="titulo"><a class="redondo" href="#/registro" aria-label="Back">${icono('atras')}</a><h1>${fDia(Number(d))}</h1></div><ul class="filas">${xs.map(fila).join('')}</ul>`;
 }

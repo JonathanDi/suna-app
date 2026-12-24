@@ -38,7 +38,7 @@ export function leerResumen(crudo) {
     fcMedia: num(t, /Average Heart Rate: (\d+)/), pot: num(t, /Average Power: (\d+)/), enfoque: t.match(/Training Focus: (.+)/)?.[1]?.trim(),
   };
   // "Anaerobic TE" contiene "aerobic TE" solo en minúscula: el patrón con mayúscula no se confunde.
-  o.enfoque = { Base: 'Base', Tempo: 'Tempo', Threshold: 'Umbral', 'VO2 Max': 'VO₂ máx', Anaerobic: 'Anaeróbico', Recovery: 'Recuperación', Easy: 'Suave' }[o.enfoque] || o.enfoque;
+  o.enfoque = { 'VO2 Max': 'VO₂ max' }[o.enfoque] || o.enfoque;
   for (const k of Object.keys(o)) if (o[k] == null) delete o[k];
   return o;
 }
@@ -97,6 +97,32 @@ export function leerDiasPlan(crudo) {
     const d = l.match(/^Day \d+ - (\d{4}-\d{2}-\d{2})/); if (d) { dia = d[1]; continue; }
     if (!dia || !l.startsWith('Course JSON: ')) continue;
     const c = curso(l); if (c?.courseName) out.set(`${dia}|${c.courseName}`, c.courseDescription || '');
+  }
+  return out;
+}
+
+/** querySleepOverview → {día de despertar: noche principal}. Las siestas no cuentan: pueden ser después del entreno. */
+export function leerSueno(crudo) {
+  const out = {};
+  for (const b of texto(crudo).split(/\n(?=\d{4}-\d{2}-\d{2}\n)/)) {
+    const dia = b.match(/^(\d{4}-\d{2}-\d{2})\n/)?.[1];
+    const d = b.match(/Main Sleep \(asleep\): (?:(\d+)h)? ?(?:(\d+) ?min)?/);
+    const min = d ? Number(d[1] || 0) * 60 + Number(d[2] || 0) : 0;
+    if (!dia || !min) continue;
+    const v = b.match(/Main Sleep Window: \S+ (\d\d:\d\d) - \S+ (\d\d:\d\d)/);
+    const x = { min, p: num(b, /Sleep Score: (\d+)/), prof: num(b, /Deep Sleep Ratio: (\d+)%/), rem: num(b, /REM Ratio: (\d+)%/), ini: v?.[1], fin: v?.[2] };
+    for (const k of Object.keys(x)) if (x[k] == null) delete x[k];
+    out[dia] = x;
+  }
+  return out;
+}
+
+/** querySleepHrv → {día de despertar: {hrv, lo, hi}}. Solo la valoración oficial de Coros; la serie cruda no se guarda. */
+export function leerVfc(crudo) {
+  const out = {}; const t = texto(crudo).split('Sleep HRV Time Series')[0];
+  for (const b of t.split(/\n(?=\d{4}-\d{2}-\d{2}:)/)) {
+    const dia = b.match(/^(\d{4}-\d{2}-\d{2}):/)?.[1]; const hrv = num(b, /HRV Avg: (\d+) ms/); const r = b.match(/Normal Range: (\d+) - (\d+) ms/);
+    if (dia && hrv) out[dia] = { hrv, ...(r ? { lo: Number(r[1]), hi: Number(r[2]) } : {}) };
   }
   return out;
 }
