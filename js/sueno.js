@@ -22,7 +22,7 @@ export const noches = (dias, cuantas = 14, hoy = hoyDia()) => Array.from({ lengt
 
 /**
  * Promedio por noche de cada periodo: 'semanas' (las 12 últimas, desde el lunes) o 'meses' (todos los que haya).
- * `desde` = primer día; `n` = noches con dato; `de` = días transcurridos del periodo, para ver cuándo está incompleto.
+ * `desde` = primer día; `n` = noches con dato; `total` = días del periodo entero, para marcar los incompletos (también el que está en curso).
  */
 export function periodos(dias, modo, hoy = hoyDia()) {
   const claves = Object.keys(dias).filter((k) => dias[k].min).sort(); if (!claves.length) return [];
@@ -32,10 +32,10 @@ export function periodos(dias, modo, hoy = hoyDia()) {
   const media = (xs) => (xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : null);
   const out = new Map();
   for (let d = desde; d <= hoy; d++) {
-    const k = inicio(d); if (!out.has(k)) out.set(k, { desde: k, de: 0, x: [] });
-    const g = out.get(k); g.de++; const n = dias[clave(d)]; if (n?.min) g.x.push(n);
+    const k = inicio(d); if (!out.has(k)) out.set(k, { desde: k, total: modo === 'semanas' ? 7 : new Date(Date.UTC(+clave(k).slice(0, 4), +clave(k).slice(5, 7), 0)).getUTCDate(), x: [] });
+    const g = out.get(k); const n = dias[clave(d)]; if (n?.min) g.x.push(n);
   }
-  return [...out.values()].map(({ desde: a, de, x }) => ({ desde: a, de, n: x.length, min: media(x.map((v) => v.min)), p: media(x.map((v) => v.p).filter(Boolean)), hrv: media(x.map((v) => v.hrv).filter(Boolean)) }));
+  return [...out.values()].map(({ desde: a, total, x }) => ({ desde: a, total, n: x.length, min: media(x.map((v) => v.min)), p: media(x.map((v) => v.p).filter(Boolean)), hrv: media(x.map((v) => v.hrv).filter(Boolean)) }));
 }
 
 export const vfcBaja = (x) => (x?.hrv && x.lo ? x.hrv < x.lo : null);

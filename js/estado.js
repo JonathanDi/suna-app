@@ -5,9 +5,10 @@ import { mediana } from './analitica.js';
 const clave = (dia) => fechaDe(dia).toISOString().slice(0, 10);
 const entre = (x, a, b) => Math.max(a, Math.min(b, x));
 const anteriores = (dias, dia, k) => Array.from({ length: 60 }, (_, i) => dias[clave(dia - 60 + i)]?.[k]).filter((v) => v > 0);
-function frente(valor, xs) {
+// `piso` = variación mínima que se supone, para que una temporada muy estable no vuelva enorme cualquier cambio
+function frente(valor, xs, piso) {
   const m = xs.reduce((s, v) => s + v, 0) / xs.length;
-  return { z: (valor - m) / Math.max(Math.sqrt(xs.reduce((s, v) => s + (v - m) ** 2, 0) / xs.length), m * 0.03), media: m };
+  return { z: (valor - m) / Math.max(Math.sqrt(xs.reduce((s, v) => s + (v - m) ** 2, 0) / xs.length), piso ?? m * 0.03), media: m };
 }
 export const MINIMO = 14;   // noches de referencia para dar un puntaje
 
@@ -19,10 +20,10 @@ export const MINIMO = 14;   // noches de referencia para dar un puntaje
 export function recuperacion(dias, dia = hoyDia()) {
   const x = dias[clave(dia)]; if (!x?.hrv) return { falta: 'noche' };
   const v = anteriores(dias, dia, 'hrv'); if (v.length < MINIMO) return { falta: 'referencia', n: v.length };
-  const h = frente(Math.log(x.hrv), v.map(Math.log)); const pv = entre(60 + 20 * Math.min(h.z, 1.5), 0, 100);
+  const h = frente(Math.log(x.hrv), v.map(Math.log), 0.05); const pv = entre(60 + 20 * Math.min(h.z, 1.5), 0, 100);
   const p = anteriores(dias, dia, 'fcr'); const r = x.fcr && p.length >= MINIMO ? frente(x.fcr, p) : null;
   const valor = Math.round(r ? 0.7 * pv + 0.3 * entre(60 - 20 * r.z, 0, 100) : pv);
-  return { valor, nivel: valor >= 67 ? 'Good' : valor >= 34 ? 'Fair' : 'Low', hrv: x.hrv, hrvUsual: Math.round(Math.exp(h.media)), fcr: r ? x.fcr : null, fcrUsual: r ? Math.round(r.media) : null, n: v.length };
+  return { valor, nivel: valor >= 67 ? 'Good' : valor >= 34 ? 'Normal' : 'Low', hrv: x.hrv, hrvUsual: Math.round(Math.exp(h.media)), fcr: r ? x.fcr : null, fcrUsual: r ? Math.round(r.media) : null, n: v.length };
 }
 
 /** Puntaje de sueño de Coros para la noche que terminó hoy. */

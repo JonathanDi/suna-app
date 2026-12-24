@@ -1,4 +1,5 @@
 import * as D from './datos.js';
+import { hoyDia } from './calculos.js';
 import { esc, aviso, icono } from './ui/base.js';
 import { inicio } from './ui/inicio.js';
 import { lista, registro, dia } from './ui/lista.js';
@@ -12,12 +13,16 @@ const RUTAS = { '': inicio, actividades: lista, registro, dia, actividad: detall
 const PADRE = { actividades: 'historial', registro: 'historial', actividad: 'historial', dia: 'historial', objetivos: 'mas', equipo: 'mas', mapa: 'mas', anual: 'mas', plan: 'mas', importar: 'mas', ajustes: 'mas' };
 const vista = document.getElementById('vista'); let actual = null; let navegado = false; const alturas = new Map();
 
+// La app queda en memoria en el celular: si al volver ya es otro día, "hoy" hay que dibujarlo de nuevo
+let dibujado;
+function alVolver() { if (document.visibilityState === 'visible' && dibujado !== hoyDia() && !document.querySelector('dialog[open]')) pintar(true); }
+document.addEventListener('visibilitychange', alVolver);
 function pintar(conservar = false) {
   const [, r = '', arg] = location.hash.split('/'); const fn = RUTAS[r] || inicio; const clave = location.hash || '#/';
   if (!conservar && actual) alturas.set(actual, scrollY);
   const cont = document.createElement('div'); cont.className = `pag p-${r || 'inicio'}`;
   const y = conservar ? scrollY : actual === clave ? scrollY : alturas.get(clave) && r !== 'actividad' ? alturas.get(clave) : 0; actual = clave;
-  vista.replaceChildren(cont);
+  vista.replaceChildren(cont); dibujado = hoyDia();
   if (!conservar) for (const d of document.querySelectorAll('dialog[open]')) d.close();   // el gesto Atrás no debe dejar una hoja encima
   Promise.resolve(fn(cont, arg)).catch((e) => { console.error(e); cont.innerHTML = `<p class="vacio">Something went wrong opening this screen: ${esc(e.message)}</p>`; });
   document.querySelectorAll('nav a').forEach((a) => { const h = a.dataset.sec || a.getAttribute('href').slice(2); if (h === (PADRE[r] || r)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });

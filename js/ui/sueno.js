@@ -36,8 +36,9 @@ function historial(z, dias, bloque) {
     } else {
       const g = periodos(dias, vista); cuando = vista === 'semanas' ? `over the last ${g.length} weeks` : 'since your first recorded night';
       const desde = g[0]?.desde ?? 0; todas = noches(dias, hoyDia() - desde + 1).filter((x) => x.min);
-      filas = g.slice().reverse().map((x) => [vista === 'semanas' ? fDia(x.desde) : fMes(x.desde), x.min || 0, x.n ? `${horas(Math.round(x.min))}${x.n < x.de ? ` · ${x.n}/${x.de}` : ''}` : 'no data', tono(x.min)]);
-      pie = `Average per night, naps not included. ${vista === 'semanas' ? 'Weeks start on Monday.' : ''} “5/31” means only 5 of 31 nights have data, so that average says less.`;
+      filas = g.slice().reverse().map((x) => [vista === 'semanas' ? fDia(x.desde) : fMes(x.desde), x.min || 0, x.n ? `${horas(Math.round(x.min))}${x.n < x.total ? ` · ${x.n}/${x.total}` : ''}` : 'no data', tono(x.min)]);
+      const corto = g.find((x) => x.n && x.n < x.total);
+      pie = `Average per night, naps not included. ${vista === 'semanas' ? 'Weeks start on Monday.' : ''}${corto ? ` “${corto.n}/${corto.total}” means ${corto.n} of ${corto.total} nights have data (the current one is still running), so that average says less.` : ''}`;
     }
     if (!todas.length) { resp.innerHTML = '<span class="tenue">No nights in this period.</span>'; zona.innerHTML = ''; return; }
     const media = (k) => { const v = todas.map((x) => x[k]).filter(Boolean); return v.length ? v.reduce((a, c) => a + c, 0) / v.length : null; };

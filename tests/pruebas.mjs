@@ -159,7 +159,7 @@ prueba('esfuerzo: carga de hoy frente a los días de entreno habituales', () => 
 });
 prueba('sueño por semanas y meses: promedio por noche y días que faltan, cruzando el año', () => {
   const d = { '2026-12-31': { min: 400 }, '2027-01-01': { min: 500 }, '2027-01-04': { min: 300, p: 60 } };
-  const m = periodos(d, 'meses', dia('2027-01-05')); assert.deepEqual(m.map((x) => [iso(x.desde), x.min, x.n, x.de]), [['2026-12-01', 400, 1, 31], ['2027-01-01', 400, 2, 5]]);
+  const m = periodos(d, 'meses', dia('2027-01-05')); assert.deepEqual(m.map((x) => [iso(x.desde), x.min, x.n, x.total]), [['2026-12-01', 400, 1, 31], ['2027-01-01', 400, 2, 31]]);
   const w = periodos(d, 'semanas', dia('2027-01-05')); assert.deepEqual(w.map((x) => [iso(x.desde), x.min, x.n]), [['2026-12-28', 450, 2], ['2027-01-04', 300, 1]]);
 });
 prueba('pulso en reposo: "No data" no cuenta', () => {
