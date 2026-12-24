@@ -39,7 +39,7 @@ export function relativos(acts, grupo) {
 }
 
 /**
- * Dos preguntas fijadas de antemano: ¿cambia el rendimiento con las horas dormidas?, ¿y con la VFC por debajo de tu rango?
+ * Una pregunta fijada de antemano: ¿cambia el rendimiento con las horas dormidas? (la VFC se puede mirar en Compare).
  * `clara` exige 8 sesiones o más y una pendiente distinguible del azar.
  */
 export function efecto(dias, acts, grupo) {

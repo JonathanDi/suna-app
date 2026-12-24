@@ -32,8 +32,8 @@ export function vistaSueno(z, acts, bloque) {
     const e = efecto(dias, acts, g);
     if (e.n < 8) { bloque(z, { q, r: `<span class="tenue">Only ${e.n} sessions with sleep data and enough history to compare. It takes 8.</span>` }); continue; }
     const r = e.recta?.clara ? `In your data, each extra hour of sleep goes with <b>${n(Math.abs(e.recta.m), 1)}% ${e.recta.m > 0 ? 'better' : 'worse'}</b> ${unidad}.` : `<b>No clear link yet</b> across ${e.n} sessions.`;
-    const max = Math.max(...e.tramos.map(([, t]) => Math.abs(t.y || 0)), 1);
-    bloque(z, { q, r, graf: barrasH(e.tramos.map(([k, t]) => [k, t.y == null ? 0 : Math.abs(t.y) / max, t.n ? `${t.y >= 0 ? '+' : '−'}${n(Math.abs(t.y), 1)}% · ${t.n}` : 'no sessions', t.y >= 0 ? 'z2' : 'z4'])), pie: `Typical session in each group, ${unidad} against your own similar sessions of the previous weeks, then the number of sessions. A link is not a cause, and small groups move a lot.` });
+    // En texto y no en barras: son diferencias pequeñas, con signo, y una barra las hace ver grandes
+    bloque(z, { q, r, graf: `<dl class="datos">${e.tramos.map(([k, t]) => `<div><dt>${k}</dt><dd>${t.n ? `${t.y >= 0 ? '+' : '−'}${n(Math.abs(t.y), 1)}% <small class="tenue">${t.n} ${t.n === 1 ? 'session' : 'sessions'}</small>` : '–'}</dd></div>`).join('')}</dl>`, pie: `Typical session in each group by hours slept: ${unidad} against your own similar sessions of the previous weeks (+ is better). A link is not a cause, and small groups move a lot.` });
   }
 }
 
@@ -41,5 +41,6 @@ export function vistaSueno(z, acts, bloque) {
 export function hallazgoSueno(acts) {
   const dias = D.dormido(); const con = noches(dias).filter((x) => x.min); if (con.length < 5) return '';
   const claro = [['correr', 'running'], ['nadar', 'swimming']].map(([g, t]) => [t, efecto(dias, acts, g)]).filter(([, e]) => e.recta?.clara);
-  return `<b>${horas(Math.round(con.reduce((s, x) => s + x.min, 0) / con.length))}</b> a night lately. ${claro.length ? `Your ${claro.map(([t]) => t).join(' and ')} ${claro[0][1].recta.m > 0 ? 'improves' : 'drops'} with more sleep.` : 'No clear link with performance yet.'}`;
+  const frases = claro.map(([t, e]) => `Your ${t} ${e.recta.m > 0 ? 'improves' : 'drops'} with more sleep.`).join(' ');
+  return `<b>${horas(Math.round(con.reduce((s, x) => s + x.min, 0) / con.length))}</b> a night lately. ${frases || 'No clear link with performance yet.'}`;
 }
