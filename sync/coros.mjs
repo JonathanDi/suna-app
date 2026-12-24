@@ -164,16 +164,19 @@ const aaaammdd = (s, tz = -300) => new Date((s + tz * 60) * 1000).toISOString().
 
 /**
  * Entrenamientos programados (14 días atrás y 14 adelante) con su descripción → plan.json.
- * Las descripciones se piden una vez al día; el resto de las corridas las reutiliza.
+ * La lista se vuelve a leer entera en cada corrida, así que mover o borrar un entreno en Coros se ve enseguida.
+ * Las descripciones se vuelven a pedir cuando la corrida la pidió la persona (abrir la app o tocar el botón),
+ * una vez al día, y siempre las de hoy y mañana; en las demás corridas programadas se reutilizan.
  */
-export async function traerPlan(c, ahora = Date.now() / 1000) {
+export async function traerPlan(c, ahora = Date.now() / 1000, todo = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
   const agenda = leerAgenda(await c.usar('queryTrainingSchedule', { startDate: aaaammdd(ahora - 14 * 86400), endDate: aaaammdd(ahora + 14 * 86400) }));
   const previo = leerJson('plan.json', { dias: [] }); const hoy = aaaammdd(ahora);
   const sabidas = new Map(previo.leido === hoy ? previo.dias.map((x) => [`${x.dia}|${x.nombre}`, x.desc]) : []);
   const planes = new Map();
   for (const x of agenda) {
     const k = `${x.dia}|${x.nombre}`;
-    if (sabidas.has(k)) x.desc = sabidas.get(k);
+    const cerca = [aaaammdd(ahora), aaaammdd(ahora + 86400)].includes(x.dia.replace(/-/g, ''));
+    if (!todo && !cerca && sabidas.has(k)) x.desc = sabidas.get(k);
     else if (x.plan) {
       // Una ventana del plan cubre 28 días: con la de inicio alcanza para todo el rango.
       if (!planes.has(x.plan)) planes.set(x.plan, leerDiasPlan(await c.usar('queryTrainingPlanDetails', { planId: x.plan, startDay: aaaammdd(ahora - 14 * 86400), endDay: aaaammdd(ahora + 13 * 86400) })));

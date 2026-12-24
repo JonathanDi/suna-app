@@ -95,17 +95,17 @@ export function abrirCompartir(a) {
     if (st.estilo === 'centro') {
       // Rótulo pequeño, cifra enorme, una debajo de otra. Sobre una foto se apoya abajo para no tapar la cara.
       const conFoto = st.fondo === 'foto' && st.foto; const base = hist ? H - pie : H - 70; const cabe = base - (hist ? 260 : 60) - (st.titulo ? 110 : 0) - 70;
-      const paso = Math.min(conFoto ? 196 : hist ? 250 : 210, cabe / Math.max(1, ds.length)); const k = paso / 250; const alto = (st.titulo ? 110 : 0) + ds.length * paso + 70;
+      const paso = Math.min(conFoto ? 150 : hist ? 200 : 170, cabe / Math.max(1, ds.length)); const k = paso / 200; const alto = (st.titulo ? 110 : 0) + ds.length * paso + 70;
       let y = conFoto || st.fondo === 'mapa' || (pts && st.trazo) ? base - alto : (H - alto) / 2;
-      if (st.titulo) { texto(a.nombre, W / 2, y + 40, 52, { al: 'center', peso: 600 }); texto(fDiaAnio(diaDe(a)), W / 2, y + 88, 32, { al: 'center', peso: 400, color: 'rgba(255,255,255,.85)' }); y += 110; }
-      for (const d of ds) { texto(d[0], W / 2, y + paso * 0.24, Math.max(28, 40 * k), { al: 'center', peso: 500, color: col }); texto(d[1], W / 2, y + paso * 0.87, 160 * k, { al: 'center', peso: 700 }); y += paso; }
+      if (st.titulo) { texto(a.nombre, W / 2, y + 40, 44, { al: 'center', peso: 600 }); texto(fDiaAnio(diaDe(a)), W / 2, y + 88, 28, { al: 'center', peso: 400, color: 'rgba(255,255,255,.85)' }); y += 110; }
+      for (const d of ds) { texto(d[0], W / 2, y + paso * 0.24, Math.max(24, 32 * k), { al: 'center', peso: 500, color: col }); texto(d[1], W / 2, y + paso * 0.87, 108 * k, { al: 'center', peso: 700 }); y += paso; }
       c.fillStyle = '#f6c21c'; c.fillRect(W / 2 - 70, y + 36, 40, 7); texto('suna', W / 2 - 16, y + 50, 38);
     } else if (st.estilo === 'linea') {
       let y = H - pie - 60; const an = (W - 2 * m) / Math.max(1, Math.min(3, ds.length)); const filas = Math.ceil(ds.length / 3);
       // Todas las cifras del mismo tamaño: el que le quepa a la más larga
-      let tv = 68; for (c.font = `600 ${tv}px ${FUENTE}`; tv > 30 && ds.some((d) => c.measureText(d[1]).width > an - 24); c.font = `600 ${tv}px ${FUENTE}`) tv -= 2;
-      ds.forEach((d, i) => { const x = m + (i % 3) * an; const yy = y - (filas - 1 - Math.floor(i / 3)) * 150; texto(d[0], x, yy - 74, 32, { peso: 400, max: an - 20, color: 'rgba(255,255,255,.85)' }); texto(d[1], x, yy, tv, { max: an - 24 }); });
-      const yt = y - Math.max(0, filas) * 150 - (filas ? 20 : 0); if (st.titulo) { texto(a.nombre, m, yt - 46, 56); texto(fDiaAnio(diaDe(a)), m, yt, 34, { peso: 400, color: 'rgba(255,255,255,.85)' }); }
+      let tv = 48; for (c.font = `600 ${tv}px ${FUENTE}`; tv > 30 && ds.some((d) => c.measureText(d[1]).width > an - 24); c.font = `600 ${tv}px ${FUENTE}`) tv -= 2;
+      ds.forEach((d, i) => { const x = m + (i % 3) * an; const yy = y - (filas - 1 - Math.floor(i / 3)) * 116; texto(d[0], x, yy - 54, 26, { peso: 400, max: an - 20, color: 'rgba(255,255,255,.85)' }); texto(d[1], x, yy, tv, { max: an - 24 }); });
+      const yt = y - Math.max(0, filas) * 116 - (filas ? 14 : 0); if (st.titulo) { texto(a.nombre, m, yt - 36, 42); texto(fDiaAnio(diaDe(a)), m, yt, 28, { peso: 400, color: 'rgba(255,255,255,.85)' }); }
       marca(m, H - pie + 30, 'left');
     } else if (st.estilo === 'grande') {
       const [p, ...r] = ds; let y = H - pie - 40; if (r.length) { texto(r.map((d) => d[1]).join('   ·   '), W / 2, y, 50, { al: 'center', peso: 500 }); y -= 90; }
