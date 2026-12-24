@@ -32,15 +32,18 @@ const boton = document.getElementById('estado');
 function estado() {
   const s = D.sync; boton.dataset.e = s.coros ? 'sincronizando' : s.estado;
   const r = D.revisadoCoros(); const coros = D.estadoCoros().conexion === 'activa';
-  boton.querySelector('span').textContent = s.coros ? 'Buscando en Coros' : s.estado === 'listo' && coros && r ? `Coros ${haceRato(r)}` : { apagado: 'Sin conectar', listo: 'Al día', sincronizando: 'Sincronizando', error: 'Error', prueba: 'Datos locales' }[s.estado];
+  const caida = D.estadoCoros().conexion === 'desconectada' && D.configuracion().repo; if (caida && !s.coros) boton.dataset.e = 'error';
+  boton.querySelector('span').textContent = s.coros ? 'Buscando en Coros' : caida ? 'Reconectar Coros' : s.estado === 'listo' && coros && r ? `Coros ${haceRato(r)}` : { apagado: 'Sin conectar', listo: 'Al día', sincronizando: 'Sincronizando', error: 'Error', prueba: 'Datos locales' }[s.estado];
   boton.title = coros ? 'Buscar actividades nuevas en Coros' : 'Sincronizar';
 }
 const haceRato = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 2 ? 'al día' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.floor(m / 60)} h` : `hace ${Math.floor(m / 1440)} d`; };
 const llegaron = (k) => aviso(k === 1 ? 'Llegó 1 actividad nueva' : `Llegaron ${k} actividades nuevas`);
 setInterval(() => estado(), 60000);
-boton.onclick = () => { if (['apagado', 'prueba'].includes(D.sync.estado)) location.hash = '#/ajustes'; else if (D.estadoCoros().conexion !== 'activa') D.sincronizar().then(() => aviso('Al día'), (e) => aviso(e.message, true));
+boton.onclick = () => { if (['apagado', 'prueba'].includes(D.sync.estado)) location.hash = '#/ajustes';
+  // Puede que otro dispositivo ya haya reconectado: primero se mira, y solo entonces se manda a Ajustes
+  else if (D.estadoCoros().conexion === 'desconectada') D.sincronizar().then(() => { if (D.estadoCoros().conexion === 'desconectada') location.hash = '#/ajustes'; else aviso('Coros ya está conectado'); }, (e) => aviso(e.message, true)); else if (D.estadoCoros().conexion !== 'activa') D.sincronizar().then(() => aviso('Al día'), (e) => aviso(e.message, true));
   else if (D.sync.coros) { aviso('Ya estoy buscando en Coros.'); D.sincronizar().catch(() => {}); }
-  else { aviso('Buscando en Coros. Tarda menos de un minuto.'); D.sincronizar().then(() => D.consultarCoros({ forzar: true })).then((k) => { if (k) llegaron(k); else aviso('No hay actividades nuevas en Coros. ¿El reloj ya se sincronizó con la app de Coros?'); }, (e) => aviso(e.message, true)); }
+  else { aviso('Buscando en Coros. Tarda menos de un minuto.'); const antes = D.conocidas(); D.sincronizar().then(() => D.consultarCoros({ forzar: true, antes })).then((k) => { if (k) llegaron(k); else aviso('No hay actividades nuevas en Coros. ¿El reloj ya se sincronizó con la app de Coros?'); }, (e) => aviso(e.message, true)); }
 };
 document.querySelectorAll('[data-nueva]').forEach((b) => { b.onclick = () => editarActividad(null); });
 

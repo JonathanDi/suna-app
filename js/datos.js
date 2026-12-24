@@ -110,7 +110,7 @@ async function archivo(ruta, version = '') {
   if (datos) { await poner('archivos', ruta, { version, datos }); return datos; }
   return c?.datos || null;
 }
-export async function serie(a) { if (!a.detalle) return null; const t = await archivo(`series/${a.id}.json`, `v${a.detalle}`); return t && JSON.parse(t); }
+export async function serie(a) { if (!a.detalle) return null; const t = await archivo(`series/${a.id}.json`, `v${a.detalle}.${a.pulso || 0}`); return t && JSON.parse(t); }
 const urls = new Map();
 export async function urlFoto(ruta) {
   if (!urls.has(ruta)) { const b = await archivo(ruta); if (!b) return null; urls.set(ruta, URL.createObjectURL(b)); }
@@ -198,17 +198,19 @@ export const ESPERA_COROS = 15 * 60000;
  * Busca actividades nuevas en Coros. Sola, no insiste antes de 15 min (cuida los minutos gratis de GitHub);
  * con `forzar` (el toque en el botón) pregunta siempre. Devuelve cuántas actividades nuevas llegaron, o null si no tocaba.
  */
-export async function consultarCoros({ forzar = false } = {}) {
-  if (!config.repo || estado.conexion !== 'activa' || sync.coros) return null;
-  if (!forzar && Date.now() - Math.max(revisadoCoros(), config.pedido || 0) < ESPERA_COROS) return null;
-  const antes = new Set(base.map((a) => a.id));
+export const conocidas = () => new Set(base.map((a) => a.id));
+export async function consultarCoros({ forzar = false, antes = conocidas() } = {}) {
+  const nuevas = () => base.filter((a) => !antes.has(a.id)).length;
+  // Aunque no toque preguntar, lo que ya trajo el horario automático también es nuevo
+  if (!config.repo || estado.conexion !== 'activa' || sync.coros) return nuevas() || null;
+  if (!forzar && Date.now() - Math.max(revisadoCoros(), config.pedido || 0) < ESPERA_COROS) return nuevas() || null;
   config.pedido = Date.now(); await poner('kv', 'config', config);
   await pedirCoros('sincronizar');
-  return base.filter((a) => !antes.has(a.id)).length;
+  return nuevas();
 }
 
 export function sincronizarSolo(alLlegar = () => {}) {
-  const revisar = () => sincronizar().then(() => consultarCoros()).then((k) => { if (k) alLlegar(k); }).catch(() => {});
+  const revisar = (antes = conocidas()) => sincronizar().then(() => consultarCoros(antes.size ? { antes } : {})).then((k) => { if (k) alLlegar(k); }).catch(() => {});
   if (config.repo) revisar();
   const visible = () => document.visibilityState === 'visible' && config.repo;
   document.addEventListener('visibilitychange', () => { if (visible() && Date.now() - (sync.ultima || 0) > 60000) revisar(); });

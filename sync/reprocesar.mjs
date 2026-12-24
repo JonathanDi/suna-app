@@ -8,6 +8,14 @@ import { procesarFit, VERSION_SERIE } from '../js/procesar.js';
 
 const DERIVADOS = ['mejores', 'piscina', 'activo', 'swolf', 'dobles', 'falsos', 'ajuste', 'duda', 'brz', 'an', 'tira', 'gps', 'linea', 'pot'];
 
+/** Recalcula una actividad desde su FIT guardado con el pulso dado (clave: segundos Unix del minuto). */
+export function rehacer(a, fit, ser, pulso) {
+  const { resumen, serie } = procesarFit(leerFit(fs.readFileSync(fit)), pulso);
+  for (const k of DERIVADOS) { if (resumen[k] == null) delete a[k]; else a[k] = resumen[k]; }
+  if (resumen.gps) a.distancia = resumen.distancia;
+  a.detalle = VERSION_SERIE; fs.writeFileSync(ser, JSON.stringify(serie));
+}
+
 export function reprocesar(items, carpeta) {
   let n = 0;
   for (const a of items) {
@@ -16,10 +24,7 @@ export function reprocesar(items, carpeta) {
     // En piscina el pulso no viene en el FIT: se conserva el que ya se había traído de Coros
     const v = JSON.parse(fs.readFileSync(ser, 'utf8')); const pulso = new Map();
     v.t.forEach((t, i) => { if (v.fc?.[i]) pulso.set(Math.floor((a.inicio + t) / 60) * 60, v.fc[i]); });
-    const { resumen, serie } = procesarFit(leerFit(fs.readFileSync(fit)), pulso);
-    for (const k of DERIVADOS) { if (resumen[k] == null) delete a[k]; else a[k] = resumen[k]; }
-    if (resumen.gps) a.distancia = resumen.distancia;
-    a.detalle = VERSION_SERIE; fs.writeFileSync(ser, JSON.stringify(serie)); n++;
+    rehacer(a, fit, ser, pulso); n++;
   }
   return n;
 }

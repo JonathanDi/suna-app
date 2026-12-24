@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { leerFit } from '../js/fit.js';
 import { procesarFit } from '../js/procesar.js';
-import { reprocesar } from './reprocesar.mjs';
+import { reprocesar, rehacer } from './reprocesar.mjs';
 import { leerLista, leerPulso, leerResumen, unir, leerAgenda, leerDescripcion, leerDiasPlan } from './textos.mjs';
 
 const BASE = process.env.COROS_URL || 'https://mcpus.coros.com';
@@ -18,6 +18,7 @@ const CON_GIT = process.env.SIN_GIT !== '1';
 const REGRESO = process.env.REGRESO || 'https://jonathandi.github.io/suna-app/';
 const FIT_POR_CORRIDA = Number(process.env.FIT_POR_CORRIDA || 40);   // Coros permite 50 archivos al día
 const FIT_POR_DIA = 45;
+const HISTORIAL_POR_DIA = Number(process.env.HISTORIAL_POR_DIA || 35);   // el resto del cupo queda para los entrenos que vayan llegando
 const f = (n) => path.join(DATOS, n);
 const leerJson = (n, def) => { try { return JSON.parse(fs.readFileSync(f(n), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return def; throw e; } };
 const escribir = (n, x) => { fs.mkdirSync(path.dirname(f(n)), { recursive: true }); fs.writeFileSync(f(n), typeof x === 'string' || Buffer.isBuffer(x) ? x : JSON.stringify(x)); };
@@ -184,6 +185,28 @@ export async function traerPlan(c, ahora = Date.now() / 1000) {
   return agenda.length;
 }
 
+/**
+ * El pulso de piscina no viene en el FIT: Coros lo da aparte, por minuto, y a veces no está cuando se baja el archivo.
+ * Se vuelve a pedir para las sesiones que quedaron sin él (no gasta cupo de FIT), hasta 3 veces cada una.
+ */
+export async function rellenarPulso(c, items, maximo = 12) {
+  const falta = items.filter((a) => a.fuente === 'coros' && a.detalle && a.fcMedia && !a.an?.hz && (a.sinPulso || 0) < 3).sort((x, y) => y.inicio - x.inicio).slice(0, maximo);
+  const dias = new Map(); let n = 0;
+  for (const a of falta) {
+    const fit = f(`originales/${a.id}.fit`); const ser = f(`series/${a.id}.json`);
+    if (!fs.existsSync(fit) || !fs.existsSync(ser)) continue;
+    const pulso = new Map();
+    for (const dia of new Set([aaaammdd(a.inicio), aaaammdd(a.inicio + (a.total || a.duracion))])) {
+      if (!dias.has(dia)) dias.set(dia, leerPulso(await c.usar('queryHeartRateTimeSeries', { startDate: dia, endDate: dia })));
+      for (const [k, v] of dias.get(dia)) pulso.set(k, v);
+    }
+    const hay = [...pulso.keys()].some((k) => k >= a.inicio - 60 && k <= a.inicio + (a.total || a.duracion));
+    if (hay) rehacer(a, fit, ser, pulso);
+    if (a.an?.hz) { a.pulso = (a.pulso || 0) + 1; delete a.sinPulso; n++; } else a.sinPulso = (a.sinPulso || 0) + 1;
+  }
+  return n;
+}
+
 export async function sincronizar(token) {
   const doc = leerJson('actividades.json', { app: 'suna', items: [] });
   const est = leerJson('estado.json', {});
@@ -215,13 +238,18 @@ export async function sincronizar(token) {
   // El plan es un extra: si Coros no lo entrega, las actividades se siguen sincronizando.
   try { console.log(`Plan: ${await traerPlan(c, ahora)} entrenamientos programados.`); guardar('coros: plan'); } catch (e) { console.log(`Plan no disponible: ${e.message}`); }
 
+  try { const k = await rellenarPulso(c, [...porId.values()]); if (k) console.log(`Pulso recuperado en ${k} sesiones.`); guardar('coros: pulso recuperado'); } catch (e) { console.log(`Pulso no disponible: ${e.message}`); }
+
   // 2. Detalle (ruta, pulso y carga), de la más reciente a la más antigua, sin pasar el cupo diario de Coros.
   const hoy = aaaammdd(ahora);
   let usados = est.cupoDia === hoy ? est.cupoUsado || 0 : 0;
   const cupo = Math.min(FIT_POR_CORRIDA, FIT_POR_DIA - usados);
   const pendientes = [...porId.values()].filter((a) => a.fuente === 'coros' && !a.detalle && (a.intentos || 0) < 4).sort((x, y) => y.inicio - x.inicio);
   const pulsos = new Map(); let hechas = 0; let fallos = 0;
-  for (const a of pendientes.slice(0, Math.max(0, cupo))) {
+  // Lo de los últimos 3 días va siempre; el historial se detiene antes, para no dejar sin cupo al entreno de mañana.
+  const reciente = (a) => a.inicio > ahora - 3 * 86400;
+  const turno = [...pendientes.filter(reciente), ...pendientes.filter((a) => !reciente(a)).slice(0, Math.max(0, HISTORIAL_POR_DIA - usados))];
+  for (const a of turno.slice(0, Math.max(0, cupo))) {
     try {
       const args = { labelId: a.id, sportType: a.tipoCoros };
       usados++;

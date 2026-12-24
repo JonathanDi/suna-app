@@ -2,7 +2,7 @@
 import * as D from '../datos.js';
 import * as A from '../analitica.js';
 import { resumenLimpieza } from '../limpieza.js';
-import { delGrupo, diaDe, hoyDia, lunesDe, sinAnalizar } from '../calculos.js';
+import { diaDesdeISO, delGrupo, diaDe, hoyDia, lunesDe, sinAnalizar } from '../calculos.js';
 import { GRUPOS, deporte } from '../deportes.js';
 import { esc, nodo, dur, n, fDia, fDiaAnio, fMesCorto, segmento } from './base.js';
 import { barras, puntos, barrasH, leyenda, tabla } from './graficas.js';
@@ -69,7 +69,8 @@ function resumen(z, acts) {
 // ───────── Carrera ─────────
 function carrera(z, acts) {
   const tl = A.topeLargo(acts);
-  if (tl.tope) bloque(z, { q: '¿Hasta dónde alargar tu próxima salida?', r: `Hasta unos <b>${n(tl.tope / 1000, 1)} km</b>. Tu carrera más larga de los últimos 30 días fue de <a href="#/actividad/${tl.a.id}">${n(tl.max / 1000, 1)} km</a>.`, pie: 'Es un 10 % más. Pasarse de ahí se asocia con más lesiones en un estudio de corredores (BJSM, 2025); no es una garantía, y una molestia manda sobre la cifra.' });
+  const prox = D.planeado().filter((p) => p.deporte === 'correr' && p.km && diaDesdeISO(p.dia) >= hoyDia()).sort((a, b) => a.dia.localeCompare(b.dia))[0];
+  if (tl.tope) bloque(z, { q: '¿Hasta dónde alargar tu próxima salida?', r: `${prox ? `Tu plan pone <b>${n(prox.km, 1)} km</b> el ${fDia(diaDesdeISO(prox.dia))}: sigue el plan. Como límite, no como meta: unos` : 'Hasta unos'} <b>${n(tl.tope / 1000, 1)} km</b>. Tu carrera más larga de los últimos 30 días fue de <a href="#/actividad/${tl.a.id}">${n(tl.max / 1000, 1)} km</a>.`, pie: 'Es un 10 % más. Pasarse de ahí se asocia con más lesiones en un estudio de corredores (BJSM, 2025); no es una garantía, y una molestia manda sobre la cifra.' });
   else falta(z, '¿Hasta dónde alargar tu próxima salida?', `Solo ${tl.n === 1 ? 'hay 1 carrera' : `hay ${tl.n} carreras`} en los últimos 30 días: con tan poco no doy un tope. Vuelve de a poco.`);
   const pr = A.pronostico(acts);
   if (pr) bloque(z, { q: '¿En cuánto correrías hoy?', r: `Según tu mejor esfuerzo de los últimos 4 meses: <a href="#/actividad/${pr.a.id}">${n(pr.d / 1000, 1)} km en ${dur(pr.t)}</a>, el ${fDia(diaDe(pr.a))}.`, graf: `<dl class="claves tres">${pr.tiempos.map((t) => `<div><dt>${t.k}${t.lejos ? ' *' : ''}</dt><dd>${dur(t.t)}</dd></div>`).join('')}</dl>`, pie: `Equivalencia de Riegel. Supone que preparaste la distancia y el mismo terreno${pr.tiempos.some((t) => t.lejos) ? '. * Mucho más larga que tu referencia: tómala con cautela' : ''}.` });
