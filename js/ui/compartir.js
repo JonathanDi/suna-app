@@ -15,22 +15,27 @@ export function abrirCompartir(a) {
   const g = deporte(a.deporte).grupo; const pts = a.linea ? decodificar(a.linea) : null; const ra = racha(D.actividades());
   const todo = {
     distancia: a.distancia && ['Distancia', dist(a.distancia, a.deporte)], ritmo: (() => { const r = a.distancia && ritmo(a.distancia, tiempoRitmo(a), a.deporte); return r && [r.nombre, `${r.v} ${r.u}`]; })(), tiempo: ['Tiempo', dur(a.duracion)],
-    pulso: a.fcMedia && ['Pulso medio', `${a.fcMedia} lpm`], subida: a.subida && pts && ['Desnivel', `${n(a.subida)} m`], kcal: a.kcal && ['Calorías', n(a.kcal)], racha: ra.semanas > 1 && ['Racha', `${ra.semanas} semanas`],
+    largos: g === 'nadar' && a.piscina && a.distancia && [`Largos de ${a.piscina} m`, n(Math.round(a.distancia / a.piscina))],
+    pulso: a.fcMedia && !a.pulsoDudoso && ['Pulso medio', `${a.fcMedia} lpm`], subida: a.subida && pts && ['Desnivel', `${n(a.subida)} m`], kcal: a.kcal && ['Calorías', n(a.kcal)], racha: ra.semanas > 1 && ['Racha', `${ra.semanas} semanas`],
   };
   for (const k of Object.keys(todo)) if (!todo[k]) delete todo[k];
-  const st = { tam: 'historia', fondo: 'via', estilo: 'linea', titulo: true, trazo: true, datos: new Set(Object.keys(todo).slice(0, 3)), foto: null, x: 0, y: 0, z: 1 };
+  // Sin ruta que dibujar, las cifras son la imagen: van centradas y grandes
+  const st = { tam: 'historia', fondo: 'via', estilo: pts ? 'linea' : 'centro', titulo: true, trazo: true, datos: new Set(Object.keys(todo).slice(0, 3)), foto: null, x: 0, y: 0, z: 1 };
   const fondos = { via: 'Vía', foto: 'Foto', ...(pts ? { mapa: 'Mapa' } : {}), nada: 'Transparente' };
   const h = hoja('Compartir', `<div class="comp"><div class="lienzo"><canvas aria-label="Vista previa"></canvas></div><div class="comp-op">
-    <p class="tenue" data-pista></p><details${innerWidth >= 700 ? ' open' : ''}><summary>Personalizar</summary><h3>Fondo</h3>${segmento('fondo', fondos, st.fondo)}<h3>Formato</h3>${segmento('tam', { historia: 'Historia', retrato: 'Retrato', cuadro: 'Cuadrado' }, st.tam)}<h3>Estilo</h3>${segmento('estilo', { linea: 'Línea', grande: 'Grande', senal: 'Señal' }, st.estilo)}
-    <h3>Mostrar</h3><div class="fichas">${Object.entries(todo).map(([k, v]) => `<button type="button" data-d="${k}" aria-pressed="${st.datos.has(k)}">${v[0]}</button>`).join('')}<button type="button" data-d="titulo" aria-pressed="true">Título</button>${pts || a.tira ? `<button type="button" data-d="trazo" aria-pressed="true">${pts ? 'Ruta' : 'Largos'}</button>` : ''}</div>
+    <p class="tenue" data-pista></p><details${innerWidth >= 700 ? ' open' : ''}><summary>Personalizar</summary><h3>Fondo</h3>${segmento('fondo', fondos, st.fondo)}<h3>Formato</h3>${segmento('tam', { historia: 'Historia', retrato: 'Retrato', cuadro: 'Cuadrado' }, st.tam)}<h3>Estilo</h3>${segmento('estilo', { centro: 'Centrado', linea: 'Línea', grande: 'Grande', senal: 'Señal' }, st.estilo)}
+    <h3>Mostrar</h3><div class="fichas">${Object.entries(todo).map(([k, v]) => `<button type="button" data-d="${k}" aria-pressed="${st.datos.has(k)}">${v[0]}</button>`).join('')}<button type="button" data-d="titulo" aria-pressed="true">Título</button>${pts ? '<button type="button" data-d="trazo" aria-pressed="true">Ruta</button>' : ''}</div>
     <button class="btn sec" data-bajar>Guardar imagen</button></details></div></div><div class="acciones fijo"><label class="btn sec">Elegir foto<input type="file" class="oculto" accept="image/*"></label><button class="btn" data-enviar>Compartir</button></div>`, { ancha: true });
-  const cv = h.el.querySelector('canvas'); const c = cv.getContext('2d'); const teselas = new Map(); let turno = 0;
+  const cv = h.el.querySelector('canvas'); const c = cv.getContext('2d'); const teselas = new Map(); let turno = 0; let elegido = false;
 
   async function usarFoto(blob) { st.foto = await createImageBitmap(blob, { imageOrientation: 'from-image' }).catch(() => { throw new Error('No pude leer esa imagen. Prueba con JPG o PNG.'); }); st.fondo = 'foto'; st.x = st.y = 0; st.z = 1; pintar(); }
   if (a.fotos?.[0]) D.urlFoto(a.fotos[0]).then((u) => u && fetch(u).then((r) => r.blob()).then(usarFoto)).catch(() => {});
 
   async function pintar() {
-    const yo = ++turno; const [W, H] = TAM[st.tam]; cv.width = W; cv.height = H; cv.style.aspectRatio = `${W}/${H}`;
+    const yo = ++turno;
+    // Mientras no se elija estilo: con foto, las cifras van en fila abajo para no taparla; sin foto ni ruta, centradas
+    if (!elegido) st.estilo = !pts && !(st.fondo === 'foto' && st.foto) ? 'centro' : 'linea';
+    const [W, H] = TAM[st.tam]; cv.width = W; cv.height = H; cv.style.aspectRatio = `${W}/${H}`;
     h.el.querySelectorAll('[data-seg]').forEach((s) => s.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === st[s.dataset.seg])));
     h.el.querySelector('[data-pista]').textContent = st.fondo === 'foto' ? (st.foto ? 'Arrastra la foto para acomodarla; usa la rueda o pellizca para acercarla.' : 'Elige una foto para usarla de fondo.') : st.fondo === 'nada' ? 'PNG sin fondo, para ponerlo encima de tu foto en Instagram.' : 'Elige una foto tuya o compártela así.';
     cv.classList.toggle('cuadros', st.fondo === 'nada');
@@ -59,30 +64,47 @@ export function abrirCompartir(a) {
   }
   const zonaTrazo = (W, H) => ({ x: W * 0.12, y: H * (st.tam === 'historia' ? 0.2 : 0.12), w: W * 0.76, h: H * (st.tam === 'historia' ? 0.38 : 0.4) });
 
+  function agua(W, H) {
+    c.save(); c.strokeStyle = COLOR.nadar; c.lineCap = 'round';
+    for (let k = 0; k < 4; k++) {
+      const y = H * (0.86 + k * 0.038); c.globalAlpha = 0.5 - k * 0.1; c.lineWidth = 12; c.beginPath();
+      for (let x = -20; x <= W + 20; x += 10) { const yy = y + Math.sin(x / 70 + k * 1.7) * 14; if (x < 0) c.moveTo(x, yy); else c.lineTo(x, yy); }
+      c.stroke();
+    }
+    c.restore();
+  }
+
   function dibujar(W, H) {
     const m = 76; const ds = Object.keys(todo).filter((k) => st.datos.has(k)).map((k) => todo[k]); const claro = '#ffffff'; const col = COLOR[g]; const hist = st.tam === 'historia'; const pie = hist ? 210 : 80;
-    if (st.fondo === 'foto' && st.foto && st.estilo !== 'senal') { const gr = c.createLinearGradient(0, H * 0.45, 0, H); gr.addColorStop(0, 'rgba(12,16,14,0)'); gr.addColorStop(0.55, 'rgba(12,16,14,.55)'); gr.addColorStop(1, 'rgba(12,16,14,.82)'); c.fillStyle = gr; c.fillRect(0, H * 0.45, W, H * 0.55); }
+    if (st.fondo === 'foto' && st.foto && st.estilo !== 'senal') { const y0 = H * (st.estilo === 'centro' ? 0.25 : 0.45); const gr = c.createLinearGradient(0, y0, 0, H); gr.addColorStop(0, 'rgba(12,16,14,0)'); gr.addColorStop(0.55, 'rgba(12,16,14,.55)'); gr.addColorStop(1, 'rgba(12,16,14,.82)'); c.fillStyle = gr; c.fillRect(0, y0, W, H - y0); }
     const sombra = (si) => { c.shadowColor = si ? 'rgba(0,0,0,.45)' : 'transparent'; c.shadowBlur = si ? 14 : 0; };
     c.textBaseline = 'alphabetic'; c.lineJoin = c.lineCap = 'round';
     const texto = (t, x, y, tam, { peso = 600, color = claro, al = 'left', max = W - 2 * m } = {}) => { c.font = `${peso} ${tam}px ${FUENTE}`; while (c.measureText(t).width > max && tam > 24) { tam -= 2; c.font = `${peso} ${tam}px ${FUENTE}`; } c.fillStyle = color; c.textAlign = al; c.fillText(t, x, y); return tam; };
     // Ruta o largos
-    if (st.trazo && (pts || a.tira)) {
+    if (st.trazo && pts && !(st.estilo === 'centro' && st.fondo !== 'mapa' && st.tam !== 'historia')) {
       const z = zonaTrazo(W, H); sombra(st.fondo !== 'via');
-      if (pts) {
         let p = st.fondo === 'mapa' ? st.ptsMapa : null;
         if (!p) { const q = pts.map(([la, ln]) => proy(la, ln, 16)); const xs = q.map((r) => r[0]); const ys = q.map((r) => r[1]); const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; const k = Math.min(z.w / (x1 - x0 || 1), z.h / (y1 - y0 || 1)); p = q.map(([x, y]) => [z.x + z.w / 2 + (x - (x0 + x1) / 2) * k, z.y + z.h / 2 + (y - (y0 + y1) / 2) * k]); }
         const linea = () => { c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
         if (st.estilo === 'senal') { c.strokeStyle = '#1c211f'; c.lineWidth = 34; linea(); sombra(false); c.strokeStyle = '#f6c21c'; c.lineWidth = 6; c.setLineDash([30, 26]); linea(); c.setLineDash([]); } else { c.strokeStyle = col; c.lineWidth = 13; linea(); }
-      } else {
-        const t = a.tira; const mx = Math.max(...t); const mn = Math.min(...t); const an = z.w / t.length; const alto = z.h * 0.55; const suelo = z.y + z.h * 0.85; c.fillStyle = st.estilo === 'senal' ? '#f6c21c' : col;
-        t.forEach((v, i) => { const q = alto * (0.3 + 0.7 * ((mx - v) / (mx - mn || 1))); c.beginPath(); c.roundRect(z.x + i * an, suelo - q, Math.max(2, an - 4), q, 3); c.fill(); });
-      }
     }
+    // Natación sin foto: un fondo de agua en vez de una gráfica que habría que explicar
+    if (g === 'nadar' && st.fondo === 'via') agua(W, H);
     sombra(st.fondo !== 'via');
     const marca = (x, y, al, color = claro) => { c.fillStyle = '#f6c21c'; const w = 40; c.fillRect(al === 'right' ? x - 150 : x, y - 14, w, 7); texto('suna', al === 'right' ? x : x + w + 14, y, 38, { al, color, peso: 600 }); };
-    if (st.estilo === 'linea') {
+    if (st.estilo === 'centro') {
+      // Rótulo pequeño, cifra enorme, una debajo de otra. Sobre una foto se apoya abajo para no tapar la cara.
+      const conFoto = st.fondo === 'foto' && st.foto; const base = hist ? H - pie : H - 70; const cabe = base - (hist ? 260 : 60) - (st.titulo ? 110 : 0) - 70;
+      const paso = Math.min(conFoto ? 196 : hist ? 250 : 210, cabe / Math.max(1, ds.length)); const k = paso / 250; const alto = (st.titulo ? 110 : 0) + ds.length * paso + 70;
+      let y = conFoto || st.fondo === 'mapa' || (pts && st.trazo) ? base - alto : (H - alto) / 2;
+      if (st.titulo) { texto(a.nombre, W / 2, y + 40, 52, { al: 'center', peso: 600 }); texto(fDiaAnio(diaDe(a)), W / 2, y + 88, 32, { al: 'center', peso: 400, color: 'rgba(255,255,255,.85)' }); y += 110; }
+      for (const d of ds) { texto(d[0], W / 2, y + paso * 0.24, Math.max(28, 40 * k), { al: 'center', peso: 500, color: col }); texto(d[1], W / 2, y + paso * 0.87, 160 * k, { al: 'center', peso: 700 }); y += paso; }
+      c.fillStyle = '#f6c21c'; c.fillRect(W / 2 - 70, y + 36, 40, 7); texto('suna', W / 2 - 16, y + 50, 38);
+    } else if (st.estilo === 'linea') {
       let y = H - pie - 60; const an = (W - 2 * m) / Math.max(1, Math.min(3, ds.length)); const filas = Math.ceil(ds.length / 3);
-      ds.forEach((d, i) => { const x = m + (i % 3) * an; const yy = y - (filas - 1 - Math.floor(i / 3)) * 150; texto(d[0], x, yy - 74, 32, { peso: 400, max: an - 20, color: 'rgba(255,255,255,.85)' }); texto(d[1], x, yy, 68, { max: an - 24 }); });
+      // Todas las cifras del mismo tamaño: el que le quepa a la más larga
+      let tv = 68; for (c.font = `600 ${tv}px ${FUENTE}`; tv > 30 && ds.some((d) => c.measureText(d[1]).width > an - 24); c.font = `600 ${tv}px ${FUENTE}`) tv -= 2;
+      ds.forEach((d, i) => { const x = m + (i % 3) * an; const yy = y - (filas - 1 - Math.floor(i / 3)) * 150; texto(d[0], x, yy - 74, 32, { peso: 400, max: an - 20, color: 'rgba(255,255,255,.85)' }); texto(d[1], x, yy, tv, { max: an - 24 }); });
       const yt = y - Math.max(0, filas) * 150 - (filas ? 20 : 0); if (st.titulo) { texto(a.nombre, m, yt - 46, 56); texto(fDiaAnio(diaDe(a)), m, yt, 34, { peso: 400, color: 'rgba(255,255,255,.85)' }); }
       marca(m, H - pie + 30, 'left');
     } else if (st.estilo === 'grande') {
@@ -101,7 +123,7 @@ export function abrirCompartir(a) {
   }
 
   h.el.querySelector('input[type=file]').onchange = (e) => { if (e.target.files[0]) usarFoto(e.target.files[0]).catch((x) => aviso(x.message, true)); };
-  alSegmento(h.el, (s, v) => { st[s] = v; if (s === 'fondo' && v === 'foto' && !st.foto) h.el.querySelector('input[type=file]').click(); pintar(); });
+  alSegmento(h.el, (s, v) => { st[s] = v; if (s === 'estilo') elegido = true; if (s === 'fondo' && v === 'foto' && !st.foto) h.el.querySelector('input[type=file]').click(); pintar(); });
   h.el.querySelector('.fichas').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; const k = b.dataset.d; let si; if (k === 'titulo' || k === 'trazo') si = st[k] = !st[k]; else if (st.datos.has(k)) { st.datos.delete(k); si = false; } else { st.datos.add(k); si = true; } b.setAttribute('aria-pressed', si); pintar(); };
   const dedos = new Map(); let sep = 0; const esc_ = () => cv.width / cv.clientWidth; let raf; const luego = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(pintar); };
   cv.addEventListener('pointerdown', (e) => { if (st.fondo !== 'foto') return; cv.setPointerCapture(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); sep = 0; });
