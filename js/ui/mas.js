@@ -33,13 +33,13 @@ export function objetivos(cont) {
 
 export function equipo(cont) {
   const acts = D.actividades(); const E = D.equipo();
-  cont.innerHTML = `${volver('Gear', '<button class="btn" data-n>Add</button>')}${E.map((e) => { const u = usoEquipo(e, acts, E); const k = u.metros / 1000; const p = e.limite ? k / e.limite : 0; return `<button class="bloque clic objetivo g-${e.grupo}" data-id="${e.id}"><div><b>${esc(e.nombre)}</b><span>${n(k, 0)} km${e.limite ? ` of ${n(e.limite)}` : ''} · ${u.cantidad} activities${e.retirado ? ' · retired' : ''}</span></div>${e.limite ? `<div class="medidor"><i style="width:${Math.min(100, p * 100)}%"></i></div>${p >= 0.9 ? `<small>${p >= 1 ? 'Past' : 'Close to'} its limit: check the wear.</small>` : ''}` : ''}</button>`; }).join('') || '<p class="vacio">Add your shoes or bike to track their mileage.</p>'}`;
+  cont.innerHTML = `${volver('Gear', '<button class="btn" data-n>Add</button>')}${E.map((e) => { const u = usoEquipo(e, acts, E); const k = u.metros / 1000; const p = e.limite ? k / e.limite : 0; return `<button class="bloque clic objetivo g-${e.grupo}" data-id="${e.id}"><div><b>${esc(e.nombre)}</b><span>${n(k, 0)} km${e.limite ? ` of ${n(e.limite)}` : ''} · ${u.cantidad} ${u.cantidad === 1 ? 'activity' : 'activities'}${e.retirado ? ' · retired' : ''}</span></div>${e.limite ? `<div class="medidor"><i style="width:${Math.min(100, p * 100)}%"></i></div>${p >= 0.9 ? `<small>${p >= 1 ? 'Past' : 'Close to'} its limit: check the wear.</small>` : ''}` : ''}</button>`; }).join('') || '<p class="vacio">Add your shoes or bike to track their mileage.</p>'}`;
   cont.querySelector('[data-n]').onclick = () => form({ grupo: 'correr', predeterminado: true, limite: 700, desde: isoDe(hoyDia()) });
   cont.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => form(E.find((e) => e.id === b.dataset.id)); });
   function form(e) {
     const h = hoja(e.id ? 'Edit gear' : 'Add gear', `<form class="form"><label>Name<input name="nombre" required maxlength="60" value="${esc(e.nombre || '')}"></label><label>Used for${sel('grupo', GRUPOS, e.grupo)}</label><div class="par"><label>Previous km<input type="number" name="kmPrevios" min="0" step="any" value="${e.kmPrevios || 0}"></label><label>Alert at (km)<input type="number" name="limite" min="0" value="${e.limite || ''}"></label></div><label>In use since<input type="date" name="desde" value="${e.desde || ''}"></label><label>Retired on<input type="date" name="retirado" value="${e.retirado || ''}"></label><label class="check"><input type="checkbox" name="predeterminado"${e.predeterminado ? ' checked' : ''}> Use by default for this sport</label><div class="acciones"><button class="btn">Save</button>${e.id ? '<button type="button" class="btn peligro" data-b>Delete</button>' : ''}</div></form>`);
     const f = h.el.querySelector('form');
-    f.onsubmit = async (x) => { x.preventDefault(); const v = datosForm(f); await D.guardarEquipo({ id: e.id, nombre: v.nombre.trim(), grupo: v.grupo, kmPrevios: Number(v.kmPrevios) || 0, limite: Number(v.limite) || null, desde: v.desde || null, retirado: v.retirado || null, predeterminado: Boolean(v.predeterminado) }); h.cerrar(); };
+    f.onsubmit = async (x) => { x.preventDefault(); const v = datosForm(f); if (!v.nombre.trim()) { aviso('Give it a name.', true); return; } await D.guardarEquipo({ id: e.id, nombre: v.nombre.trim(), grupo: v.grupo, kmPrevios: Number(v.kmPrevios) || 0, limite: Number(v.limite) || null, desde: v.desde || null, retirado: v.retirado || null, predeterminado: Boolean(v.predeterminado) }); h.cerrar(); };
     h.el.querySelector('[data-b]')?.addEventListener('click', async () => { if (await confirmar('Delete gear', 'Its activities are kept, with no gear assigned.', 'Delete')) { await D.borrarDe('equipo', e.id); h.cerrar(); } });
   }
 }
@@ -68,9 +68,10 @@ export function importar(cont) {
       try {
         let b = f; let nom = f.name.toLowerCase(); if (nom.endsWith('.gz')) { b = await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).blob(); nom = nom.slice(0, -3); }
         const { resumen, serie } = nom.endsWith('.gpx') ? procesarGpx(await b.text()) : procesarFit(leerFit(await b.arrayBuffer()));
+        if (D.ocultas().some((a) => Math.abs(a.inicio - resumen.inicio) < 120)) { li.textContent = `${f.name}: you hid this activity, restore it in Settings`; continue; }
         if (D.actividades().some((a) => Math.abs(a.inicio - resumen.inicio) < 120)) { li.textContent = `${f.name}: already exists, skipped`; continue; }
-        await D.crear({ nombre: resumen.nombre || f.name.replace(/\.(fit|gpx)(\.gz)?$/i, ''), ...resumen, fuente: 'archivo' }, serie); li.textContent = `${f.name}: imported`;
-      } catch (x) { li.textContent = `${f.name}: ${x.message}`; li.className = 'mal'; }
+        await D.crear({ ...resumen, nombre: resumen.nombre || f.name.replace(/\.(fit|gpx)(\.gz)?$/i, ''), fuente: 'archivo' }, serie); li.textContent = `${f.name}: imported`;
+      } catch (x) { console.warn(x); li.textContent = `${f.name}: couldn’t read this file. Is it a complete .fit or .gpx?`; li.className = 'mal'; }
     }
   };
 }

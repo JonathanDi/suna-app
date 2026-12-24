@@ -32,13 +32,15 @@ function pintar(conservar = false) {
   if (!conservar && navegado) vista.focus({ preventScroll: true });   // el lector de pantalla y el teclado siguen a la pantalla nueva
   scrollTo(0, y);
 }
-const tema = () => { const t = D.ajuste('tema'); if (t === 'auto') delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = t; };
+const tema = () => { const t = D.ajuste('tema'); if (t === 'auto') delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = t;
+  // La barra del navegador sigue el tema elegido, no solo el del sistema
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = t === 'oscuro' || (t === 'auto' && m.media.includes('dark')) ? '#121614' : '#eef0ed'; }); };
 const boton = document.getElementById('estado');
 function estado() {
   const s = D.sync; boton.dataset.e = s.coros ? 'sincronizando' : s.estado;
   const r = D.revisadoCoros(); const coros = D.estadoCoros().conexion === 'activa';
   const caida = D.estadoCoros().conexion === 'desconectada' && D.configuracion().repo; if (caida && !s.coros) boton.dataset.e = 'error';
-  boton.querySelector('span').textContent = s.coros ? 'Checking Coros' : caida ? 'Reconnect Coros' : s.estado === 'listo' && coros && r ? `Coros ${haceRato(r)}` : { apagado: 'Not connected', listo: 'Up to date', sincronizando: 'Syncing', error: 'Error', prueba: 'Local data' }[s.estado];
+  boton.querySelector('span').textContent = s.coros ? 'Checking Coros' : caida ? 'Reconnect Coros' : s.estado === 'listo' && coros && r ? `Coros ${haceRato(r)}` : { apagado: 'Not connected', listo: 'Up to date', sincronizando: 'Syncing', error: navigator.onLine ? 'Error' : 'Offline', prueba: 'Local data' }[s.estado];
   boton.title = coros ? 'Check Coros for new activities' : 'Sync';
 }
 const haceRato = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 2 ? 'up to date' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };

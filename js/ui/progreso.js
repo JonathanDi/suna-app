@@ -9,7 +9,7 @@ const PASOS = (max) => [900, 1800, 3600, 7200, 10800, 18000, 36000].find((k) => 
 
 export function progreso(cont) {
   const pintar = () => {
-    const todas = D.actividades(); const acts = delGrupo(todas, op.g); const hoy = hoyDia(); const anio = anioDe(hoy);
+    const todas = D.actividades().filter((a) => !a.excluida); const acts = delGrupo(todas, op.g); const hoy = hoyDia(); const anio = anioDe(hoy);
     const apr = op.m === 'carga' && acts.some((a) => a.carga == null && a.fcMedia) ? '≈' : '';
     const fv = (v, eje) => (op.m === 'tiempo' ? (eje ? `${n(v / 3600, v % 3600 ? 1 : 0)} h` : dur(v, true)) : op.m === 'distancia' ? (op.g === 'nadar' ? `${n(v)}${eje ? '' : ' m'}` : `${n(v / 1000, eje ? 0 : 1)} km`) : `${eje ? '' : apr}${n(v)}`);
     cont.innerHTML = `<div class="filtros">${segmento('g', { todos: 'All', ...GRUPOS }, op.g)}${segmento('m', { tiempo: 'Time', distancia: 'Distance', carga: 'Load' }, op.m)}</div>

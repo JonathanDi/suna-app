@@ -23,7 +23,7 @@ export function abrirCompartir(a) {
   const st = { tam: 'historia', fondo: 'via', estilo: pts ? 'linea' : 'centro', titulo: true, trazo: true, datos: new Set(Object.keys(todo).slice(0, 3)), foto: null, x: 0, y: 0, z: 1 };
   const fondos = { via: 'Road', foto: 'Photo', ...(pts ? { mapa: 'Map' } : {}), nada: 'Transparent' };
   const h = hoja('Share', `<div class="comp"><div class="lienzo"><canvas aria-label="Preview"></canvas></div><div class="comp-op">
-    <p class="tenue" data-pista></p><details${innerWidth >= 700 ? ' open' : ''}><summary>Customize</summary><h3>Background</h3>${segmento('fondo', fondos, st.fondo)}<h3>Format</h3>${segmento('tam', { historia: 'Story', retrato: 'Portrait', cuadro: 'Square' }, st.tam)}<h3>Style</h3>${segmento('estilo', { centro: 'Centered', linea: 'Row', grande: 'Big', senal: 'Sign' }, st.estilo)}
+    <p class="tenue" data-pista></p><details${innerWidth >= 700 ? ' open' : ''}><summary>Customize</summary><h3>Background</h3>${segmento('fondo', fondos, st.fondo)}<h3>Format</h3>${segmento('tam', { historia: 'Story', retrato: 'Portrait', cuadro: 'Square' }, st.tam)}<h3>Style</h3>${segmento('estilo', { ...(pts ? {} : { centro: 'Centered' }), linea: 'Row', grande: 'Big', senal: 'Sign' }, st.estilo)}
     <h3>Show</h3><div class="fichas">${Object.entries(todo).map(([k, v]) => `<button type="button" data-d="${k}" aria-pressed="${st.datos.has(k)}">${v[0]}</button>`).join('')}<button type="button" data-d="titulo" aria-pressed="true">Title</button>${pts ? '<button type="button" data-d="trazo" aria-pressed="true">Route</button>' : ''}</div>
     <button class="btn sec" data-bajar>Save image</button></details></div></div><div class="acciones fijo"><label class="btn sec">Choose photo<input type="file" class="oculto" accept="image/*"></label><button class="btn" data-enviar>Share</button></div>`, { ancha: true });
   const cv = h.el.querySelector('canvas'); const c = cv.getContext('2d'); const teselas = new Map(); let turno = 0; let elegido = false;
@@ -62,7 +62,12 @@ export function abrirCompartir(a) {
       c.font = `500 22px ${FUENTE}`; c.fillStyle = '#fff'; c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillText('© OpenStreetMap', W - 24, H - 20);
     };
   }
-  const zonaTrazo = (W, H) => ({ x: W * 0.12, y: H * (st.tam === 'historia' ? 0.2 : 0.12), w: W * 0.76, h: H * (st.tam === 'historia' ? 0.38 : 0.4) });
+  const zonaTrazo = (W, H) => {
+    const z = { x: W * 0.12, y: H * (st.tam === 'historia' ? 0.2 : 0.12), w: W * 0.76, h: H * (st.tam === 'historia' ? 0.38 : 0.4) };
+    // Con el letrero, la ruta se queda en el espacio que queda arriba
+    if (st.estilo === 'senal') { const alto = 150 + (st.titulo ? 120 : 0) + st.datos.size * 104; z.h = Math.min(z.h, H - (st.tam === 'historia' ? 210 : 80) - alto + 30 - z.y - 30); }
+    return z;
+  };
 
   function agua(W, H) {
     c.save(); c.strokeStyle = COLOR.nadar; c.lineCap = 'round';
@@ -108,7 +113,7 @@ export function abrirCompartir(a) {
       const yt = y - Math.max(0, filas) * 116 - (filas ? 14 : 0); if (st.titulo) { texto(a.nombre, m, yt - 36, 42); texto(fDiaAnio(diaDe(a)), m, yt, 28, { peso: 400, color: 'rgba(255,255,255,.85)' }); }
       marca(m, H - pie + 30, 'left');
     } else if (st.estilo === 'grande') {
-      const [p, ...r] = ds; let y = H - pie - 40; if (r.length) { texto(r.map((d) => d[1]).join('   ·   '), W / 2, y, 50, { al: 'center', peso: 500 }); y -= 90; }
+      const [p, ...r] = ds; let y = H - pie - 40; if (r.length) { texto(r.map((d) => (d === todo.largos ? `${d[1]} lengths` : d === todo.kcal ? `${d[1]} kcal` : d[1])).join('   ·   '), W / 2, y, 50, { al: 'center', peso: 500 }); y -= 90; }
       if (p) { const t = texto(p[1], W / 2, y, 210, { al: 'center', peso: 700 }); y -= t * 0.9; } if (st.titulo) texto(a.nombre, W / 2, y - 14, 50, { al: 'center', peso: 500 });
       c.fillStyle = '#f6c21c'; c.fillRect(W / 2 - 100, H - pie + 16, 40, 7); texto('suna', W / 2 - 44, H - pie + 30, 38);
     } else {

@@ -71,8 +71,8 @@ const porConfirmar = (a) => (a.limpieza || []).some((x) => x.estado === 'revisar
 /** Lo que la limpieza hizo o duda de esta sesión, siempre con la opción de revertirlo. */
 function franjaLimpieza(a) {
   const L = a.limpieza || []; if (!L.length) return '';
-  const giros = L.find((x) => x.tipo === 'giros' && x.estado === 'corregido'); const deja = a.ajuste && !giros && L.some((x) => x.texto.startsWith('You kept')); const duda = L.some((x) => x.estado === 'revisar') && !deja;
-  return `<div class="franja"><h2>Data cleanup</h2>${L.map((x) => `<p>${esc(x.texto)}</p>`).join('')}<div class="acciones">${giros ? `<button class="btn sec" data-lim="reloj">Use the watch’s ${n(a.distanciaReloj)} m</button>` : ''}${deja ? `<button class="btn sec" data-lim="corregir">Correct to ${n(a.distancia + a.piscina * a.ajuste)} m</button>` : ''}${duda && a.duda && a.piscina ? `<button class="btn sec" data-lim="sumar">Add a length</button>` : ''}${duda ? '<button class="btn sec" data-lim="bien">It’s fine as is</button>' : ''}</div></div>`;
+  const giros = L.find((x) => x.tipo === 'giros' && x.estado === 'corregido'); const deja = a.ajuste && !giros && L.some((x) => x.texto.startsWith('You kept')); const duda = L.some((x) => x.estado === 'revisar');
+  return `<div class="franja"><h2>Data cleanup</h2>${L.map((x) => `<p>${esc(x.texto)}</p>`).join('')}<div class="acciones">${giros ? `<button class="btn sec" data-lim="reloj">Use the watch’s ${n(a.distanciaReloj)} m</button>` : ''}${deja ? `<button class="btn sec" data-lim="corregir">Correct to ${n(a.distancia + a.piscina * a.ajuste)} m</button>` : ''}${duda && !deja && a.duda && a.piscina ? `<button class="btn sec" data-lim="sumar">Add a length</button>` : ''}${duda ? '<button class="btn sec" data-lim="bien">It’s fine as is</button>' : ''}</div></div>`;
 }
 
 /** Una frase que compara con la sesión anterior parecida. Sin colores: ir más lento puede ser el plan. */
@@ -119,14 +119,15 @@ function tablasDe(a, s) {
     out.push(tb(bici ? 'Every 5 km' : 'Splits per km', ['Km', deporte(a.deporte).medida === 'velocidad' ? 'Speed (km/h)' : 'Pace', '', 'Elev.', 'HR'], s.parciales.map((p, i) => { const r = ritmo(p.d, p.t, a.deporte); ac += p.d; return `<tr><td>${p.d > 0.98 * (bici ? 5000 : 1000) ? n(Math.round(ac / 1000)) : n(ac / 1000, 2)}</td><td><b>${r?.v || dur(p.t)}</b></td><td class="t-b"><i style="width:${(v[i] / max) * 100}%"></i></td><td>${p.alt == null ? '–' : `${p.alt > 0 ? '+' : ''}${n(p.alt)} m`}</td><td>${p.fc || '–'}</td></tr>`; }), 'parc'));
   }
   const auto = s.parciales && s.vueltas?.slice(0, -1).every((q) => Math.abs(q.d - 1000) < 5);   // vueltas automáticas de 1 km = parciales
+  const corregido = (a.limpieza || []).some((x) => x.tipo === 'giros' && x.estado === 'corregido');   // si volviste al dato del reloj, no se suma nada
   if (s.vueltas?.length > 1 && !auto) out.push(tb('Laps', ['#', 'Distance', 'Time', 'Pace', 'HR'], s.vueltas.map((q0, i) => {
       // Cada giro no visto dentro de la vuelta suma un largo (≈)
-      const g = q0.d && a.piscina ? s.largos.filter((l) => l.e === 'doble' && l.i >= q0.i - 1 && l.i < q0.i + q0.t - 1).length : 0; const q = g ? { ...q0, d: q0.d + g * a.piscina } : q0; const ap = g ? '≈' : '';
+      const g = corregido && q0.d && a.piscina ? s.largos.filter((l) => l.e === 'doble' && l.i >= q0.i - 1 && l.i < q0.i + q0.t - 1).length : 0; const q = g ? { ...q0, d: q0.d + g * a.piscina } : q0; const ap = g ? '≈' : '';
       const r = q.d && !(s.largos && (q.t / q.d) * 100 < 45) ? ritmo(q.d, q.t, a.deporte) : null;   // un ritmo imposible es un largo mal cortado
       return `<tr class="${q.d ? '' : 'pausa'}"><td>${i + 1}</td><td>${q.d ? ap + dist(q.d, a.deporte) : 'Rest'}</td><td>${dur(q.t)}</td><td>${r ? `${ap}${r.v} ${r.u}` : ''}</td><td>${q.fc || '–'}</td></tr>`; })));
   if (s.largos) {
     const max = Math.max(...s.largos.filter((l) => !l.e && l.t).map((l) => 1 / l.t)); let k = 0;
-    const ts = s.largos.filter((l) => l.t && !l.e).map((l) => l.t); const caja = nodo(`<section class="bloque"><h2>Lengths</h2><p class="tenue">${s.largos.filter((l) => l.t).length} lengths${a.ajuste ? ` per the watch (${s.largos.filter((l) => l.t).length + a.ajuste} actual)` : ''}. Fastest ${n(Math.min(...ts), 1)} s, slowest ${n(Math.max(...ts), 1)} s.</p>${a.tira ? tiraLargos(a.tira, 600, 70) : ''}<details><summary>Show every length</summary></details></section>`);
+    const ts = s.largos.filter((l) => l.t && !l.e).map((l) => l.t); const caja = nodo(`<section class="bloque"><h2>Lengths</h2><p class="tenue">${s.largos.filter((l) => l.t).length} lengths${corregido && a.ajuste ? ` per the watch (${s.largos.filter((l) => l.t).length + a.ajuste} actual)` : ''}. Fastest ${n(Math.min(...ts), 1)} s, slowest ${n(Math.max(...ts), 1)} s.</p>${a.tira ? tiraLargos(a.tira, 600, 70) : ''}<details><summary>Show every length</summary></details></section>`);
     const tl = tb('Lengths', ['#', 'Time', '', 'Strokes', 'SWOLF'], s.largos.map((l) => (l.p ? `<tr class="pausa"><td></td><td>${dur(l.p)}</td><td colspan="3">Rest</td></tr>` : `<tr class="${l.e ? 'raro' : ''}"><td>${++k}</td><td><b>${n(l.t, 1)} s</b></td><td class="t-b"><i style="width:${l.e === 'falso' ? 0 : Math.min(100, (1 / l.t / max) * 100)}%"></i></td><td>${l.b ?? '–'}</td><td>${l.e === 'doble' ? 'Missed turn' : l.e === 'falso' ? 'Extra turn' : l.b ? Math.round(l.t + l.b) : '–'}</td></tr>`)), 'parc'); tl.querySelector('h2').remove(); caja.querySelector('details').append(...tl.childNodes); out.push(caja);
   }
   return out;
@@ -158,16 +159,17 @@ export function editarActividad(a) {
   const f = h.el.querySelector('form'); f.esfuerzo.oninput = () => { f.querySelector('output').textContent = Number(f.esfuerzo.value) ? `${f.esfuerzo.value}/10, ${ESF[f.esfuerzo.value].toLowerCase()}` : 'not set'; };
   f.onsubmit = async (e) => {
     e.preventDefault(); const v = datosForm(f);
-    const c = { nombre: v.nombre.trim() || deporte(v.deporte).nombre, deporte: v.deporte, nota: v.nota.trim(), esfuerzo: Number(v.esfuerzo), equipo: v.equipo === 'auto' ? undefined : v.equipo === 'ninguno' ? null : v.equipo };
+    const c = { nombre: v.nombre.trim() || deporte(v.deporte).nombre, deporte: v.deporte, nota: v.nota.trim(), esfuerzo: Number(v.esfuerzo), equipo: v.equipo === 'ninguno' ? null : v.equipo };
     const d = v.distancia === '' ? null : Number(v.distancia);
     try {
       const duracion = Number(v.h || 0) * 3600 + Number(v.min || 0) * 60; const t = conFecha ? new Date(v.inicio) : null;
       if (conFecha && !duracion) { aviso('Enter how long it lasted: at least 1 minute.', true); f.min.focus(); return; }
+      if (conFecha && v.inicio !== ahora && t.getTime() > Date.now() + 5 * 60000) { aviso('The start can’t be in the future.', true); return; }
       if (nueva) { const { equipo, ...r } = c;
-        const id = await D.crear({ ...r, ...(equipo !== undefined ? { equipo } : {}), inicio: t.getTime() / 1000, tz: -t.getTimezoneOffset(), duracion, total: duracion, distancia: d, fcMedia: Number(v.fcMedia) || null });
+        const id = await D.crear({ ...r, ...(equipo !== 'auto' ? { equipo } : {}), inicio: t.getTime() / 1000, tz: -t.getTimezoneOffset(), duracion, total: duracion, distancia: d, fcMedia: Number(v.fcMedia) || null });
         h.cerrar(); location.hash = `#/actividad/${id}`;
       } else {
-        if (d !== a.distancia) { if (d === a.distanciaReloj) { c.distancia = null; c.limpiar = false; } else c.distancia = d; }
+        if (d !== (a.distancia ?? null)) { if (d === null && a.fuente === 'manual') c.distancia = 0; else if (d === a.distanciaReloj) { c.distancia = null; c.limpiar = false; } else c.distancia = d; }
         if (conFecha && (v.inicio !== ahora || duracion !== Math.floor(dura / 60) * 60)) Object.assign(c, { inicio: t.getTime() / 1000, tz: -t.getTimezoneOffset(), duracion, total: duracion });
         await D.editar(a.id, c); h.cerrar(); aviso('Saved');
       }

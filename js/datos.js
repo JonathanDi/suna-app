@@ -54,7 +54,8 @@ export function actividades() {
   const extras = vivos('extras');
   // Una importada que ya llegó por Coros (mismo inicio ±2 min) no se duplica
   const inicios = base.map((a) => a.inicio);
-  const juntas = [...base, ...extras.filter((x) => !inicios.some((i) => Math.abs(i - x.inicio) < 120))];
+  // Lo que creaste a mano se ve siempre: solo se descartan los archivos importados que repiten algo ya recibido
+  const juntas = [...base, ...extras.filter((x) => x.fuente === 'manual' || !inicios.some((i) => Math.abs(i - x.inicio) < 120))];
   const fuera = sinDuplicados(juntas.filter((a) => !cuaderno.ediciones[a.id]?.oculta)); repetidas = fuera.size;
   const todas = juntas.filter((a) => !fuera.has(a.id));
   cache = todas.map((a) => {
@@ -62,9 +63,15 @@ export function actividades() {
     // Los nombres automáticos guardados en español se muestran en inglés; lo que hay en el repositorio no se toca
     a = { ...a, nombre: enIngles(a.nombre) };
     if (!e) return limpiarActividad(a);
-    const { u, limpiar, revisado, ...c } = e; const r = limpiarActividad(a, e);
+    const { u, limpiar, revisado, ...c } = e;
+    // La limpieza mira lo que tú dejaste (deporte, duración y, en lo manual, distancia), no lo de antes de editar
+    for (const k of ['deporte', 'duracion', 'total', 'inicio', 'tz']) if (c[k] != null) a[k] = c[k];
+    if (a.fuente === 'manual' && c.distancia != null) a.distancia = c.distancia;
+    const r = limpiarActividad(a, e);
     for (const k of Object.keys(c)) if (c[k] !== undefined && !(c[k] === null && k !== 'equipo')) r[k] = c[k];
-    if (c.distancia != null) r.distanciaReloj = a.distancia;
+    if (c.distancia != null && a.fuente !== 'manual') r.distanciaReloj = a.distancia;
+    // 0 = "sin dato" (así se puede borrar algo que ya estaba); 'auto' = el equipo por defecto del deporte
+    if (!r.distancia) delete r.distancia; if (!r.esfuerzo) delete r.esfuerzo; if (r.equipo === 'auto') delete r.equipo;
     return r;
   }).filter((a) => !a.oculta).sort((x, y) => y.inicio - x.inicio);
   return cache;

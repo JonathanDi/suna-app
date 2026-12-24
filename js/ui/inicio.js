@@ -12,7 +12,7 @@ import { panelEstado, alTocarEstado } from './estado.js';
 export function panelRacha(acts) {
   const r = racha(acts); const hoy = hoyDia(); const l = lunesDe(hoy); const con = new Set(acts.map(diaDe));
   const dias = 'MTWTFSS'.split('').map((d, i) => `<li class="${con.has(l + i) ? 'si' : ''}${l + i === hoy ? ' hoy' : ''}"><i></i><span aria-hidden="true">${d}</span><span class="oculto">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][i]}: ${con.has(l + i) ? 'trained' : l + i > hoy ? 'upcoming' : 'no activity'}</span></li>`).join('');
-  const pie = r.estaSemana ? 'This week is secured.' : r.semanas ? `Train ${r.diasRestantes ? `by Sunday (${r.diasRestantes + 1} days)` : 'today'} to keep it.` : 'One activity this week starts it.';
+  const pie = r.estaSemana ? 'This week is secured.' : r.semanas ? `Train ${r.diasRestantes ? `by Sunday (${r.diasRestantes + 1} ${r.diasRestantes ? 'days' : 'day'})` : 'today'} to keep it.` : 'One activity this week starts it.';
   return `<section class="racha"><div class="racha-n"><b>${r.semanas}</b><span>week<br>streak</span></div><ul class="via" aria-label="Days trained this week">${dias}</ul><p>${pie}${r.inicio ? ` ${r.actividades} activities since ${fDia(r.inicio)}.` : ''}${r.inicio != null && r.inicio === lunesDe(Math.min(...con)) ? ' Your data starts there: it may be longer.' : ''}${r.mejor > r.semanas ? ` Your best streak: ${r.mejor}.` : ''}</p></section>`;
 }
 

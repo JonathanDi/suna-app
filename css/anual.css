@@ -1,6 +1,6 @@
 /* Resumen del año: pantalla completa y oscura, como una historia. */
 html.con-anual, html.con-anual body { overflow: hidden; }
-.anual { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; background: #0e1210; color: #fff; padding: calc(10px + var(--st)) 0 calc(12px + var(--sb)); }
+.anual { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; background: #0e1210; color: #fff; padding: calc(10px + var(--st)) 0 calc(12px + var(--sb)); }
 .an-barra { display: flex; gap: 4px; padding: 0 12px; } .an-barra i { flex: 1; height: 4px; background: rgba(255,255,255,.28); } .an-barra .si { background: #f6c21c; }
 .anual header { display: flex; align-items: center; gap: 12px; padding: 4px 6px 4px 16px; } .anual h1 { font-size: 1.25rem; } .an-paso { flex: 1; font-size: .875rem; color: #c2cac5; }
 .anual .redondo { margin: 0; color: #fff; }

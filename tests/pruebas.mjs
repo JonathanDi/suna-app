@@ -166,6 +166,14 @@ prueba('pulso en reposo: "No data" no cuenta', () => {
   assert.deepEqual(leerReposo('x\n\n--- 20261223 ---\nTest RHR: 52 bpm\n\n--- 20261222 ---\nTest RHR: No data'), { '2026-12-23': { fcr: 52 } });
 });
 
+prueba('lo creado a mano nunca se descarta por repetido', () => {
+  const x = act('2026-12-23T07:00', { fuente: 'coros', detalle: 3 }); const m = act('2026-12-23T07:01', { id: 'm', fuente: 'manual' });
+  assert.equal(sinDuplicados([x, m]).size, 0); assert.equal(sinDuplicados([x, { ...m, fuente: 'archivo' }]).size, 1);
+});
+prueba('sueño sin puntaje sigue contando las horas', () => {
+  assert.deepEqual(descanso({ '2026-12-23': { min: 400 } }, dia('2026-12-23')), { valor: null, nivel: 'No score', min: 400 });
+});
+
 let mal = 0;
 for (const [n, fn] of casos) { try { await fn(); console.log('ok   ', n); } catch (e) { mal++; console.log('FALLA', n, '\n', e.message); } }
 console.log(`${casos.length - mal}/${casos.length}`); process.exitCode = mal ? 1 : 0;

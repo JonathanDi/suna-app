@@ -40,7 +40,7 @@ export function sinDuplicados(todas) {
   for (let i = 0; i < orden.length; i++) for (let j = i + 1; j < orden.length; j++) {
     const a = orden[i]; const b = orden[j]; const finA = a.inicio + (a.total || a.duracion);
     if (b.inicio >= finA) break;
-    if (a.sinHora || b.sinHora || deporte(a.deporte).grupo !== deporte(b.deporte).grupo) continue;
+    if (a.sinHora || b.sinHora || a.fuente === 'manual' || b.fuente === 'manual' || deporte(a.deporte).grupo !== deporte(b.deporte).grupo) continue;
     const solape = Math.min(finA, b.inicio + (b.total || b.duracion)) - b.inicio;
     if (solape > 0.5 * Math.min(a.total || a.duracion, b.total || b.duracion)) fuera.add(peso(a) >= peso(b) ? b.id : a.id);
   }

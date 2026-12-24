@@ -28,7 +28,8 @@ export function recuperacion(dias, dia = hoyDia()) {
 
 /** Puntaje de sueño de Coros para la noche que terminó hoy. */
 export function descanso(dias, dia = hoyDia()) {
-  const x = dias[clave(dia)]; if (!x?.min || !x.p) return { falta: 'noche' };
+  const x = dias[clave(dia)]; if (!x?.min) return { falta: 'noche' };
+  if (!x.p) return { valor: null, nivel: 'No score', min: x.min };
   return { valor: x.p, nivel: x.p >= 80 ? 'Good' : x.p >= 60 ? 'Fair' : 'Poor', min: x.min };
 }
 
