@@ -126,3 +126,13 @@ export function leerVfc(crudo) {
   }
   return out;
 }
+
+/** queryDailyHealthData (heartRate) → {día: {fcr}}: el pulso en reposo que mide Coros al dormir. */
+export function leerReposo(crudo) {
+  const out = {};
+  for (const b of texto(crudo).split(/\n(?=--- \d{8} ---)/)) {
+    const d = b.match(/^--- (\d{4})(\d\d)(\d\d) ---/); const fcr = num(b, /Test RHR: (\d+) bpm/);
+    if (d && fcr) out[`${d[1]}-${d[2]}-${d[3]}`] = { fcr };
+  }
+  return out;
+}

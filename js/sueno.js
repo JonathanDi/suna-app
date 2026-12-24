@@ -1,5 +1,5 @@
 // Sueño frente a rendimiento. Funciones puras. La noche de cada día es la que terminó esa mañana (así la fecha Coros).
-import { diaDe, hoyDia, tiempoRitmo, fechaDe } from './calculos.js';
+import { diaDe, hoyDia, tiempoRitmo, fechaDe, lunesDe } from './calculos.js';
 import { mediana, recta, altitud, corridas, piscina } from './analitica.js';
 
 const clave = (dia) => fechaDe(dia).toISOString().slice(0, 10);
@@ -19,6 +19,24 @@ export function habitual(dias, dia) {
 
 /** Noches de los últimos `cuantas` días, con huecos en null. */
 export const noches = (dias, cuantas = 14, hoy = hoyDia()) => Array.from({ length: cuantas }, (_, i) => { const dia = hoy - cuantas + 1 + i; return { dia, ...(dias[clave(dia)] || {}) }; });
+
+/**
+ * Promedio por noche de cada periodo: 'semanas' (las 12 últimas, desde el lunes) o 'meses' (todos los que haya).
+ * `desde` = primer día; `n` = noches con dato; `de` = días transcurridos del periodo, para ver cuándo está incompleto.
+ */
+export function periodos(dias, modo, hoy = hoyDia()) {
+  const claves = Object.keys(dias).filter((k) => dias[k].min).sort(); if (!claves.length) return [];
+  const primera = Date.parse(claves[0]) / 864e5;
+  const inicio = modo === 'semanas' ? (d) => lunesDe(d) : (d) => Date.parse(`${clave(d).slice(0, 7)}-01`) / 864e5;
+  const desde = modo === 'semanas' ? Math.max(inicio(primera), lunesDe(hoy) - 77) : inicio(primera);
+  const media = (xs) => (xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : null);
+  const out = new Map();
+  for (let d = desde; d <= hoy; d++) {
+    const k = inicio(d); if (!out.has(k)) out.set(k, { desde: k, de: 0, x: [] });
+    const g = out.get(k); g.de++; const n = dias[clave(d)]; if (n?.min) g.x.push(n);
+  }
+  return [...out.values()].map(({ desde: a, de, x }) => ({ desde: a, de, n: x.length, min: media(x.map((v) => v.min)), p: media(x.map((v) => v.p).filter(Boolean)), hrv: media(x.map((v) => v.hrv).filter(Boolean)) }));
+}
 
 export const vfcBaja = (x) => (x?.hrv && x.lo ? x.hrv < x.lo : null);
 

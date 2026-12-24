@@ -155,3 +155,11 @@ body:not([data-r=inicio], [data-r=actividades], [data-r=registro]) #nuevo { disp
 #nuevo { width: 48px; height: 48px; opacity: .94; }
 .limpio { margin: 12px 0; } .limpio summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .875rem; color: var(--tenue); }
 .agenda .f-n b, .agenda .f-n small { white-space: normal; overflow: visible; text-overflow: clip; }
+/* Indicadores de la primera pantalla */
+.anillos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.anillo { background: none; border: 0; padding: 0; color: inherit; font: inherit; display: flex; flex-direction: column; align-items: center; min-width: 0; cursor: pointer; --c: var(--tenue); }
+.anillo svg { width: 100%; max-width: 104px; } .anillo circle { fill: none; stroke-width: 9; } .anillo .riel { stroke: var(--sup2); } .anillo .arco { stroke: var(--c); stroke-linecap: round; }
+.anillo text { fill: var(--tinta); font: 600 27px var(--num); text-anchor: middle; } .anillo b { font-size: .875rem; margin-top: 6px; } .anillo small { color: var(--tenue); font-size: .75rem; text-align: center; }
+.anillo.bien { --c: #2fae7a; } .anillo.medio { --c: #e0a100; } .anillo.mal { --c: #e0574c; } .anillo.carga { --c: var(--z3); }
+.estado > p { margin: 12px 0 0; text-align: center; font-size: .875rem; }
+

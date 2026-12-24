@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { leerFit } from '../js/fit.js';
 import { procesarFit } from '../js/procesar.js';
 import { reprocesar, rehacer } from './reprocesar.mjs';
-import { leerLista, leerPulso, leerResumen, unir, leerAgenda, leerDescripcion, leerDiasPlan, leerSueno, leerVfc } from './textos.mjs';
+import { leerLista, leerPulso, leerResumen, unir, leerAgenda, leerDescripcion, leerDiasPlan, leerSueno, leerVfc, leerReposo } from './textos.mjs';
 import { enIngles } from '../js/deportes.js';
 
 const BASE = process.env.COROS_URL || 'https://mcpus.coros.com';
@@ -202,9 +202,16 @@ export async function traerSueno(c, ahora = Date.now() / 1000) {
   const primera = Object.keys(doc.dias).sort()[0];
   if (primera) for (let t = Math.max(desde, Date.parse(primera) / 1000 + 43200); t <= ahora; t += 21 * 86400) juntar(leerVfc(await c.usar('querySleepHrv', { startDate: aaaammdd(t), endDate: aaaammdd(Math.min(ahora, t + 20 * 86400)) })));
   if (primera) doc.completo = true;
+  // Pulso en reposo, con su propia marca: un sueno.json ya completo también recibe su historial. Si falla, el sueño se guarda igual.
+  if (primera) {
+    try {
+      for (let t = doc.reposo ? ahora - 10 * 86400 : Date.parse(primera) / 1000 + 43200; t <= ahora; t += 21 * 86400) juntar(leerReposo(await c.usar('queryDailyHealthData', { metrics: 'heartRate', startDate: aaaammdd(t), endDate: aaaammdd(Math.min(ahora, t + 20 * 86400)) })));
+      doc.reposo = true;
+    } catch (e) { console.log(`Resting heart rate unavailable: ${e.message}`); }
+  }
   doc.dias = Object.fromEntries(Object.entries(doc.dias).sort());
   if (JSON.stringify(doc) !== antes) escribir('sueno.json', doc);
-  return Object.keys(doc.dias).length;
+  return Object.values(doc.dias).filter((x) => x.min).length;
 }
 
 /**

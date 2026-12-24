@@ -7,6 +7,9 @@ import { limpiarActividad, sinDuplicados } from '../js/limpieza.js';
 import { cumplimiento, semanaPlan } from '../js/plan.js';
 import * as an from '../js/analitica.js';
 import { nombreBonito, enIngles } from '../js/deportes.js';
+import { recuperacion, descanso, esfuerzo } from '../js/estado.js';
+import { periodos } from '../js/sueno.js';
+import { leerReposo } from '../sync/textos.mjs';
 
 const casos = [];
 const prueba = (n, fn) => casos.push([n, fn]);
@@ -137,6 +140,30 @@ prueba('analítica: tope de salida larga solo con 3 carreras en 30 días, sin co
 prueba('analítica: minutos suaves por semana y cuánto de la semana trae pulso', () => {
   const s = an.suavesPorSemana([act('2026-12-22T07:00', { an: { hz: [1800] } }), act('2026-12-23T07:00')], [120, 138, 156, 172], dia('2026-12-23'), 2);
   assert.deepEqual(s.map((q) => [q.min, q.cubierto]), [[0, null], [30, 0.5]]);
+});
+
+const iso = (d) => new Date(d * 864e5).toISOString().slice(0, 10);
+const noches_ = (hoy, k, x = {}) => Object.fromEntries(Array.from({ length: k + 1 }, (_, i) => [iso(hoy - i), { min: 420, p: 75, hrv: i % 2 ? 66 : 74, fcr: i % 2 ? 50 : 54, ...x }]));
+prueba('recuperación: lo habitual da 60, VFC baja resta, sin noche o sin referencia no hay número', () => {
+  const hoy = dia('2026-12-23'); const d = noches_(hoy, 30);
+  d[iso(hoy)] = { min: 420, p: 75, hrv: 70, fcr: 52 }; const r = recuperacion(d, hoy); assert.ok(Math.abs(r.valor - 60) <= 1, String(r.valor));
+  d[iso(hoy)] = { hrv: 50 }; const b = recuperacion(d, hoy); assert.equal(b.nivel, 'Low'); assert.equal(b.fcr, null);
+  d[iso(hoy)] = { hrv: 200 }; assert.equal(recuperacion(d, hoy).valor, 90);
+  delete d[iso(hoy)]; assert.equal(recuperacion(d, hoy).falta, 'noche'); assert.equal(descanso(d, hoy).falta, 'noche');
+  assert.equal(recuperacion(noches_(hoy, 5), hoy).falta, 'referencia');
+});
+prueba('esfuerzo: carga de hoy frente a los días de entreno habituales', () => {
+  const hoy = dia('2026-12-23'); const s = [1, 3, 5, 7, 9].map((k) => act(`${iso(hoy - k)}T07:00`, { carga: 100 }));
+  assert.deepEqual([esfuerzo(s, hoy).valor, esfuerzo(s, hoy).nivel], [0, 'Rest so far']);
+  const e = esfuerzo([...s, act('2026-12-23T07:00', { carga: 200 })], hoy); assert.deepEqual([e.valor, e.nivel, e.llena], [200, 'Hard', 1]);
+});
+prueba('sueño por semanas y meses: promedio por noche y días que faltan, cruzando el año', () => {
+  const d = { '2026-12-31': { min: 400 }, '2027-01-01': { min: 500 }, '2027-01-04': { min: 300, p: 60 } };
+  const m = periodos(d, 'meses', dia('2027-01-05')); assert.deepEqual(m.map((x) => [iso(x.desde), x.min, x.n, x.de]), [['2026-12-01', 400, 1, 31], ['2027-01-01', 400, 2, 5]]);
+  const w = periodos(d, 'semanas', dia('2027-01-05')); assert.deepEqual(w.map((x) => [iso(x.desde), x.min, x.n]), [['2026-12-28', 450, 2], ['2027-01-04', 300, 1]]);
+});
+prueba('pulso en reposo: "No data" no cuenta', () => {
+  assert.deepEqual(leerReposo('x\n\n--- 20261223 ---\nTest RHR: 52 bpm\n\n--- 20261222 ---\nTest RHR: No data'), { '2026-12-23': { fcr: 52 } });
 });
 
 let mal = 0;

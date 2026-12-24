@@ -7,6 +7,7 @@ import { esc, nodo, icono, iconoDep, dist, dur, ritmo, cuando, n, valorMetrica, 
 import { rutaSvg } from './mapa.js';
 import { tiraLargos } from './graficas.js';
 import { panelPlan } from './plan.js';
+import { panelEstado, alTocarEstado } from './estado.js';
 
 export function panelRacha(acts) {
   const r = racha(acts); const hoy = hoyDia(); const l = lunesDe(hoy); const con = new Set(acts.map(diaDe));
@@ -57,11 +58,14 @@ export function inicio(cont) {
     cont.innerHTML = `<section class="vacio"><h1>Your log is empty</h1><p>Connect your private repository and your Coros account to bring in your workouts.</p><a class="btn" href="#/ajustes">Connect</a></section>`; return;
   }
   const obj = D.objetivos();
-  cont.innerHTML = `<h1 class="oculto">Home</h1><div class="dos"><div class="lado">${panelPlan(acts)}${panelRacha(acts)}
+  cont.innerHTML = `<h1 class="oculto">Home</h1><div class="dos"><div class="lado">${panelEstado()}${panelPlan(acts)}${panelRacha(acts)}
     <section class="bloque"><h2>This week</h2><dl class="claves">${[['Activities', sem.length], ['Time', dur(sumar(sem, 'tiempo'), true)], ['Load', n(sumar(sem, 'carga'))]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${ritmoSemanal(acts)}</section>
     <section class="bloque"><div class="cab"><h2>Goals</h2><a href="#/objetivos">${obj.length ? 'Edit' : 'Create one'}</a></div>${obj.map((o) => tiraObjetivo(o, acts)).join('') || ''}</section></div>
     <div class="muro"></div></div>`;
   if (disponible()) cont.querySelector('.lado').insertAdjacentHTML('afterbegin', `<a class="tu-anio" href="#/anual"><b>Your ${new Date().getFullYear()}</b><span>Your year in review, ready to share</span>${icono('adelante')}</a>`);
+  // Los indicadores van por encima de todo, también del aviso del resumen anual
+  const est = cont.querySelector('.estado'); if (est) cont.querySelector('.lado').prepend(est);
+  alTocarEstado(cont);
   const muro = cont.querySelector('.muro');
   const pintar = () => { muro.innerHTML = acts.slice(0, limite).map((a) => tarjeta(a, acts)).join('') + (acts.length > limite ? '<button class="btn sec ancho" data-mas>Show more</button>' : ''); cargarFotos(muro); muro.querySelector('[data-mas]')?.addEventListener('click', () => { const k = limite; limite += 12; pintar(); muro.querySelectorAll('.tarjeta')[k]?.focus({ preventScroll: true }); }); };
   pintar();
