@@ -211,6 +211,8 @@ export async function sincronizar(token) {
   const doc = leerJson('actividades.json', { app: 'suna', items: [] });
   const est = leerJson('estado.json', {});
   const porId = new Map(doc.items.map((a) => [a.id, a]));
+  // Los objetos se modifican en su sitio: para saber si hay que escribir se compara con lo que había al leer
+  let escrito = JSON.stringify(doc.items);
   const re = reprocesar([...porId.values()], DATOS); if (re) console.log(`Recalculadas ${re} con la versión nueva.`);
   const c = new Coros(token); await c.iniciar();
 
@@ -229,7 +231,7 @@ export async function sincronizar(token) {
   const guardar = (msg) => {
     const items = [...porId.values()].sort((x, y) => y.inicio - x.inicio);
     const nuevo = JSON.stringify(items);
-    if (nuevo !== JSON.stringify(doc.items)) { doc.items = items; escribir('actividades.json', { app: 'suna', v: 1, actualizado: new Date().toISOString(), items }); }
+    if (nuevo !== escrito) { escrito = nuevo; escribir('actividades.json', { app: 'suna', v: 1, actualizado: new Date().toISOString(), items }); }
     subir(msg);
   };
   estado({ listaCompleta: true });
