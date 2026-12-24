@@ -47,7 +47,7 @@ export function progreso(cont) {
 
     cont.querySelectorAll('[data-r]').forEach((s) => {
       const r = records(todas, s.dataset.r); const falta = sinAnalizar(todas, s.dataset.r);
-      s.insertAdjacentHTML('beforeend', (falta ? `<p class="tenue">Provisional: ${falta === 1 ? 'falta 1 sesión' : `faltan ${falta} sesiones`} por analizar.</p>` : '') + (r.length ? `<ul class="marcas">${r.map((x) => `<li><span>${x.nombre}</span><a href="#/actividad/${x.marcas[0].id}"><b>${dur(x.marcas[0].t)}</b><small>${fDiaAnio(x.marcas[0].dia)}</small></a><small class="otras">${x.marcas.slice(1).map((q) => dur(q.t)).join(' · ')}</small></li>`).join('')}</ul>` : '<p class="tenue">Aún no hay marcas.</p>'));
+      s.insertAdjacentHTML('beforeend', (falta ? `<p class="tenue">Provisional: ${falta === 1 ? 'falta 1 sesión' : `faltan ${falta} sesiones`} por analizar.</p>` : '') + (r.length ? `<p class="tenue">En grande, tu mejor tiempo; al lado, el 2.º y el 3.º.</p><ul class="marcas">${r.map((x) => `<li><span>${x.nombre}</span><a href="#/actividad/${x.marcas[0].id}"><b>${dur(x.marcas[0].t)}</b><small>${fDiaAnio(x.marcas[0].dia)}</small></a><small class="otras">${x.marcas.slice(1).map((q) => dur(q.t)).join(' · ')}</small></li>`).join('')}</ul>` : '<p class="tenue">Aún no hay marcas.</p>'));
     });
   };
   if (!cont.dataset.pro) { cont.dataset.pro = 1; alSegmento(cont, (s, v) => { if (location.hash.startsWith('#/analitica/volumen')) { op[s] = v; const y = scrollY; pintar(); scrollTo(0, y); } }); }

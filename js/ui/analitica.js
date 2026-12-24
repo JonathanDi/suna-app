@@ -12,7 +12,7 @@ const PEST = { resumen: 'Hallazgos', volumen: 'Volumen y marcas', carrera: 'Carr
 const mmss = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const pct = (x) => `${n(Math.round(x * 100))} %`; const s_ = (k, uno = 'sesión', varios = 'sesiones') => `${n(k)} ${k === 1 ? uno : varios}`;
 const op = { plazo: '90', gz: 'todos', cg: 'nadar', cx: 'brz', cy: 'ritmo' };
-const PLAZOS = { 28: '4 semanas', 90: '3 meses', 365: '12 meses', 9999: 'Todo' };
+const PLAZOS = { 28: '4 sem', 90: '3 meses', 365: '1 año', 9999: 'Todo' };
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']; const DIAL = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
 /** Bloque estándar: pregunta, respuesta, gráfica, sustento. */
@@ -55,6 +55,9 @@ function resumen(z, acts) {
   };
   zi.addEventListener('click', (e) => { const x = e.target.closest('[data-seg] button'); if (x) { op[x.parentElement.dataset.seg] = x.dataset.v; pintar(); } }); pintar();
 
+  const sv = A.suavesPorSemana(acts, D.ajuste('zonas'));
+  if (sv.filter((q) => q.min).length >= 3) { const tope = Math.max(...sv.map((q) => q.min), 1); const u = sv.at(-1); bloque(z, { q: '¿Cuánta base estás sumando?', r: `Esta semana llevas <b>${n(u.min)} min</b> suaves (Z1 y Z2).`, graf: barrasH(sv.map((q) => [fDia(q.lunes), q.min / tope, `${n(q.min)} min${q.cubierto != null && q.cubierto < 0.7 ? ' *' : ''}`, 'z2'])), pie: 'Semana que empieza en la fecha indicada. * A más de un 30 % de esa semana le falta el pulso, así que se queda corta. El pulso de muñeca al nadar es poco fiable.' }); }
+
   const mx = Math.max(...h.m.flat()); const mejor = h.dias.indexOf(Math.max(...h.dias)); const peor = h.dias.indexOf(Math.min(...h.dias));
   bloque(z, { q: '¿Cuándo entrenas?', r: `Tu día fuerte es el <b>${DIAL[mejor]}</b> (${n(h.dias[mejor])} días); el que menos, el ${DIAL[peor]} (${n(h.dias[peor])}).`,
     graf: `<div class="rodar"><table class="calor"><thead><tr><th></th>${DIAS.map((d) => `<th>${d}</th>`).join('')}</tr></thead><tbody>${A.FRANJAS.map(([t, a, b2], f) => `<tr><th>${t}<small>${a}–${b2} h</small></th>${h.m.map((d) => `<td style="--k:${d[f] ? 0.15 + 0.85 * (d[f] / mx) : 0}"${d[f] / mx > 0.5 ? ' class="osc"' : ''}>${d[f] || ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,
@@ -65,6 +68,9 @@ function resumen(z, acts) {
 
 // ───────── Carrera ─────────
 function carrera(z, acts) {
+  const tl = A.topeLargo(acts);
+  if (tl.tope) bloque(z, { q: '¿Hasta dónde alargar tu próxima salida?', r: `Hasta unos <b>${n(tl.tope / 1000, 1)} km</b>. Tu carrera más larga de los últimos 30 días fue de <a href="#/actividad/${tl.a.id}">${n(tl.max / 1000, 1)} km</a>.`, pie: 'Es un 10 % más. Pasarse de ahí se asocia con más lesiones en un estudio de corredores (BJSM, 2025); no es una garantía, y una molestia manda sobre la cifra.' });
+  else falta(z, '¿Hasta dónde alargar tu próxima salida?', `Solo ${tl.n === 1 ? 'hay 1 carrera' : `hay ${tl.n} carreras`} en los últimos 30 días: con tan poco no doy un tope. Vuelve de a poco.`);
   const pr = A.pronostico(acts);
   if (pr) bloque(z, { q: '¿En cuánto correrías hoy?', r: `Según tu mejor esfuerzo de los últimos 4 meses: <a href="#/actividad/${pr.a.id}">${n(pr.d / 1000, 1)} km en ${dur(pr.t)}</a>, el ${fDia(diaDe(pr.a))}.`, graf: `<dl class="claves tres">${pr.tiempos.map((t) => `<div><dt>${t.k}${t.lejos ? ' *' : ''}</dt><dd>${dur(t.t)}</dd></div>`).join('')}</dl>`, pie: `Equivalencia de Riegel. Supone que preparaste la distancia y el mismo terreno${pr.tiempos.some((t) => t.lejos) ? '. * Mucho más larga que tu referencia: tómala con cautela' : ''}.` });
   else falta(z, '¿En cuánto correrías hoy?', 'Hace falta una carrera de 5 km o más en los últimos 4 meses.');

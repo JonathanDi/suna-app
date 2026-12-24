@@ -357,6 +357,7 @@ export async function archivoDe(t, i, r, foto = null) {
 }
 
 // ───────── Pantalla ─────────
+const EN_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const st = { i: 0, foto: null, vFoto: 0, clave: null, items: [], turno: 0, desde: 0, tandas: false };   // sobrevive a los redibujos de app.js por sincronización
 const TANDA = 10;
 let salir = null; let refrescar = null;
@@ -373,7 +374,7 @@ export function anual(cont) {
     <div class="an-barra" aria-hidden="true">${ts.map(() => '<i></i>').join('')}</div>
     <header><h1>Mi ${r.anio}</h1><span class="an-paso" aria-live="polite"></span><a class="redondo" href="#/" aria-label="Cerrar el resumen">${icono('cerrar')}</a></header>
     <div class="an-escena"><button type="button" class="an-flecha" data-ir="-1" aria-label="Tarjeta anterior">${icono('atras')}</button><div class="an-marco"><img alt="" draggable="false" hidden><p class="an-espera">Dibujando…</p></div><button type="button" class="an-flecha" data-ir="1" aria-label="Tarjeta siguiente">${icono('adelante')}</button></div>
-    <footer><div class="an-botones"><button type="button" class="btn" data-una disabled>${icono('compartir')}Compartir esta</button><button type="button" class="btn sec" data-todas disabled>Compartir todas</button><button type="button" class="btn sec" data-bajar disabled>Descargar</button><label class="btn sec">${icono('foto')}<span></span><input type="file" class="oculto" accept="image/*"></label><button type="button" class="btn sec" data-sinfoto>Quitar foto</button></div></footer></section>`;
+    <footer><div class="an-botones"><button type="button" class="btn" data-una disabled>${icono('compartir')}Compartir esta</button><button type="button" class="btn sec" data-todas disabled>Compartir todas</button><button type="button" class="btn sec" data-bajar disabled>${EN_IOS ? 'Guardar en Fotos' : 'Descargar'}</button><label class="btn sec">${icono('foto')}<span></span><input type="file" class="oculto" accept="image/*"></label><button type="button" class="btn sec" data-sinfoto>Quitar foto</button></div></footer></section>`;
   const $ = (s) => cont.querySelector(s); const img = $('.an-marco img'); const marco = $('.an-marco');
 
   function mostrar() {
@@ -432,7 +433,11 @@ export function anual(cont) {
   };
   $('[data-una]').onclick = () => compartir([st.items[st.i].file]);
   $('[data-todas]').onclick = compartirTodas;
-  $('[data-bajar]').onclick = () => bajar([st.items[st.i].file]);
+  $('[data-bajar]').onclick = async () => {
+    const f = st.items[st.i].file;
+    // En iPhone una descarga va a Archivos, donde Instagram no la ve: el menú de compartir sí deja «Guardar imagen» en Fotos
+    if (EN_IOS && navigator.canShare?.({ files: [f] })) { aviso('Elige «Guardar imagen» y súbela desde Instagram.'); await abrir([f]); } else bajar([f]);
+  };
   $('input[type=file]').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return; const b = await createImageBitmap(f, { imageOrientation: 'from-image' }).catch(() => null); e.target.value = '';
     if (!b) { aviso('No pude leer esa imagen. Prueba con JPG o PNG.', true); return; } st.foto = b; st.vFoto++; generar();

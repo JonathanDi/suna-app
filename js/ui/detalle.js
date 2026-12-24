@@ -1,7 +1,7 @@
 import * as D from '../datos.js';
 import { deporte, DEPORTES } from '../deportes.js';
 import { decodificar } from '../procesar.js';
-import { parecida, tiempoRitmo, diaDe, equipoDe, zonas, logros } from '../calculos.js';
+import { hoyDia, parecida, tiempoRitmo, diaDe, equipoDe, zonas, logros } from '../calculos.js';
 import { esc, nodo, icono, iconoDep, dist, dur, ritmo, cuando, n, fDia, hoja, aviso, datosForm, confirmar } from './base.js';
 import { crearMapa } from './mapa.js';
 import { lineas, tiraLargos } from './graficas.js';
@@ -10,13 +10,14 @@ import { abrirCompartir } from './compartir.js';
 
 const ESF = ['', 'Muy suave', 'Suave', 'Suave', 'Moderado', 'Moderado', 'Algo duro', 'Duro', 'Muy duro', 'Muy duro', 'Máximo'];
 
+let tocada = null;      // tras corregir desde la franja plegada, sigue abierta al redibujar
 export async function detalle(cont, id) {
   const a = D.actividad(id); const acts = D.actividades();
   if (!a) { cont.innerHTML = '<p class="vacio">Esta actividad no existe o está oculta.</p>'; return; }
   const g = deporte(a.deporte).grupo; const eq = equipoDe(a, D.equipo()); const L = logros(a, acts);
   const datos = (xs) => xs.filter((x) => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const clave = datos([
-    ['Pulso medio', a.fcMedia && `${a.fcMedia} lpm`], ['Pulso máximo', a.fcMax && `${a.fcMax} lpm`], ['Carga', a.carga && n(a.carga)], ['Desnivel', a.subida != null && (a.linea || a.fuente === 'strava') && `${n(a.subida)} m`], ['Calorías', a.kcal && n(a.kcal)],
+    ['Pulso medio', a.fcMedia && `${a.fcMedia} lpm${a.pulsoDudoso ? ' (dudoso)' : ''}`], ['Pulso máximo', a.fcMax && `${a.fcMax} lpm`], ['Carga', a.carga && n(a.carga)], ['Desnivel', a.subida != null && (a.linea || a.fuente === 'strava') && `${n(a.subida)} m`], ['Calorías', a.kcal && n(a.kcal)],
     ['Esfuerzo', a.esfuerzo && `${ESF[a.esfuerzo]} (${a.esfuerzo}/10)`], ['Equipo', eq && esc(eq.nombre)],
   ]);
   const mas = datos([
@@ -28,13 +29,13 @@ export async function detalle(cont, id) {
     ${frente(a, acts)}
     <div class="acciones tres"><button class="btn" data-a="compartir">${icono('compartir')} Compartir</button><button class="btn sec" data-a="foto">${icono('foto')} Foto</button><button class="btn sec" data-a="editar">${icono('editar')} Editar</button><input type="file" accept="image/*" multiple hidden></div>
     ${a.nota ? `<p class="nota grande">${esc(a.nota)}</p>` : ''}
-    ${a.esfuerzo ? '' : `<section class="bloque sentir"><h2>¿Cómo te sentiste?</h2><div class="cinco">${[[2, 'Suave'], [4, 'Moderado'], [6, 'Algo duro'], [8, 'Muy duro'], [10, 'Máximo']].map(([v, t]) => `<button type="button" data-esf="${v}">${t}</button>`).join('')}</div></section>`}
-    ${franjaLimpieza(a)}
+    ${a.esfuerzo || hoyDia() - diaDe(a) > 7 ? '' : `<section class="bloque sentir"><h2>¿Cómo te sentiste?</h2><div class="cinco">${[[2, 'Suave'], [4, 'Moderado'], [6, 'Algo duro'], [8, 'Muy duro'], [10, 'Máximo']].map(([v, t]) => `<button type="button" data-esf="${v}">${t}</button>`).join('')}</div></section>`}
+    ${porConfirmar(a) ? franjaLimpieza(a) : ''}
     <div class="fotos">${(a.fotos || []).map((f) => `<button type="button" class="foto" data-foto="${esc(f)}" aria-label="Ver foto"></button>`).join('')}</div>
     <div class="cols"><div data-mapa></div><div class="col-r">
     ${clave || mas ? `<section class="bloque">${clave ? `<dl class="datos">${clave}</dl>` : ''}${mas ? `<details${innerWidth >= 1000 ? ' open' : ''}><summary>Más datos</summary><dl class="datos">${mas}</dl></details>` : ''}</section>` : ''}
     ${Object.values(a.mejores || {}).some((t) => t <= a.duracion * 1.02) ? `<section class="bloque"><h2>Mejores tramos de esta sesión</h2><ul class="tramos">${Object.entries(a.mejores).filter(([, t]) => t <= a.duracion * 1.02).map(([k, t]) => { const p = L.find((x) => x.nombre === k)?.puesto; return `<li><span>${k}</span><b>${dur(t)}</b>${p ? `<em>${NOMBRE_PUESTO[p]}</em>` : ''}</li>`; }).join('')}</ul></section>` : ''}<div data-lado></div></div>
-    <div data-serie>${a.detalle ? '<p class="tenue">Cargando gráficas…</p>' : a.fuente === 'strava' ? '<p class="tenue">Importada de Strava: solo trae fecha, tiempo, distancia y desnivel.</p>' : a.fuente === 'coros' ? '<p class="tenue">El detalle (ruta, gráficas y parciales) aún no ha llegado de Coros. Coros entrega hasta 50 archivos al día, así que el historial se completa en varios días.</p>' : ''}</div></div></article>`;
+    ${porConfirmar(a) || !a.limpieza?.length ? '' : `<details class="limpio"${tocada === a.id ? ' open' : ''}><summary>Qué se limpió en esta sesión</summary>${franjaLimpieza(a)}</details>`}<div data-serie>${a.detalle ? '<p class="tenue">Cargando gráficas…</p>' : a.fuente === 'strava' ? '<p class="tenue">Importada de Strava: solo trae fecha, tiempo, distancia y desnivel.</p>' : a.fuente === 'coros' ? '<p class="tenue">El detalle (ruta, gráficas y parciales) aún no ha llegado de Coros. Coros entrega hasta 50 archivos al día, así que el historial se completa en varios días.</p>' : ''}</div></div></article>`;
   cargarFotos(cont);
   cont.querySelector('[data-volver]').onclick = (e) => { if (history.length > 1 && document.referrer !== '' || history.state?.interno) { e.preventDefault(); history.back(); } };
   cont.querySelector('.cinco')?.addEventListener('click', async (e) => {
@@ -47,7 +48,7 @@ export async function detalle(cont, id) {
   const entrada = cont.querySelector('input[type=file]');
   cont.querySelector('.acciones').addEventListener('click', (e) => { const q = e.target.closest('[data-a]')?.dataset.a; if (q === 'compartir') abrirCompartir(a); if (q === 'foto') entrada.click(); if (q === 'editar') editarActividad(a); });
   entrada.onchange = async () => { try { for (const f of entrada.files) await D.agregarFoto(a.id, await reducir(f)); aviso('Foto agregada'); } catch (e) { aviso(e.message, true); } };
-  cont.querySelectorAll('[data-lim]').forEach((b) => { b.onclick = () => D.editar(a.id, { reloj: { limpiar: false }, corregir: { limpiar: null }, bien: { revisado: true }, sumar: { distancia: a.distancia + a.piscina, revisado: true } }[b.dataset.lim]); });
+  cont.querySelectorAll('[data-lim]').forEach((b) => { b.onclick = () => { tocada = a.id; D.editar(a.id, { reloj: { limpiar: false }, corregir: { limpiar: null }, bien: { revisado: true }, sumar: { distancia: a.distancia + a.piscina, revisado: true } }[b.dataset.lim]); }; });
   cont.querySelectorAll('.fotos .foto').forEach((b) => { b.onclick = async () => { const h = hoja('Foto', `<img class="foto-grande" src="${await D.urlFoto(b.dataset.foto)}" alt=""><div class="acciones"><button class="btn peligro" data-q>Quitar foto</button></div>`, { ancha: true }); h.el.querySelector('[data-q]').onclick = async () => { await D.editar(a.id, { fotos: a.fotos.filter((f) => f !== b.dataset.foto) }); h.cerrar(); }; }; });
 
   let mapa = null;
@@ -59,6 +60,8 @@ export async function detalle(cont, id) {
   const partes = [...graficasDe(a, s, mapa), ...tablasDe(a, s)];
   zona.replaceChildren(...partes.filter((p) => !p.dataset.r)); cont.querySelector('[data-lado]').replaceChildren(...partes.filter((p) => p.dataset.r));
 }
+
+const porConfirmar = (a) => (a.limpieza || []).some((x) => x.estado === 'revisar');
 
 /** Lo que la limpieza hizo o duda de esta sesión, siempre con la opción de revertirlo. */
 function franjaLimpieza(a) {
@@ -94,10 +97,10 @@ function graficasDe(a, s, mapa) {
   if (s.pot) defs.push(['Potencia', 'cad-lin', suave(s.pot, 6), (q, eje) => `${n(q)}${eje ? '' : ' W'}`, {}]);
   const gs = [];
   const pasar = (v) => { gs.forEach((q) => q.mostrar(v)); if (mapa) { if (v == null) mapa.senalar(null); else { let i = x.findIndex((q) => q >= v); if (i < 0) i = x.length - 1; mapa.senalar(s.lat[i] != null ? [s.lat[i], s.lng[i]] : null); } } };
-  const out = defs.map(([nom, clase, ys, fy, op]) => { const sec = nodo(`<section class="bloque"><h2>${nom}</h2></section>`); const q = lineas([{ nombre: nom, clase, pts: x.map((v, i) => [v, ys[i]]) }], { alto: 150, fx, fy, alPasar: pasar, etiqueta: `${nom} durante la actividad`, ...op }); gs.push(q); sec.append(q); return sec; });
+  const out = defs.map(([nom, clase, ys, fy, op]) => { const sec = nodo(`<section class="bloque"><h2>${nom}${nom === 'Pulso' && a.pulsoDudoso ? ' <small class="tenue">dudoso: el sensor pudo contar pasos</small>' : ''}</h2></section>`); const q = lineas([{ nombre: nom, clase, pts: x.map((v, i) => [v, ys[i]]) }], { alto: 150, fx, fy, alPasar: pasar, etiqueta: `${nom} durante la actividad`, ...op }); gs.push(q); sec.append(q); return sec; });
   if (s.fc) {
     const lim = D.ajuste('zonas'); const z = zonas(s, lim); const t = z.reduce((p, q) => p + q, 0) || 1; const nz = ['Recuperación', 'Resistencia', 'Tempo', 'Umbral', 'Máximo'];
-    out.push(nodo(`<section class="bloque" data-r="1"><h2>Zonas de pulso</h2><ul class="zonas">${z.map((q, i) => `<li><span>Z${i + 1} ${nz[i]}<small>${i === 0 ? `menos de ${lim[0]}` : i === 4 ? `${lim[3]} o más` : `${lim[i - 1]} a ${lim[i] - 1}`}</small></span><div class="medidor"><i class="z${i + 1}" style="width:${(q / t) * 100}%"></i></div><b>${dur(q)}</b></li>`).join('')}</ul><p class="tenue">Coros entrega el pulso como promedio de cada minuto; los picos cortos no se ven.</p></section>`));
+    out.push(nodo(`<section class="bloque" data-r="1"><h2>Zonas de pulso${a.pulsoDudoso ? ' <small class="tenue">(dudosas)</small>' : ''}</h2><ul class="zonas">${z.map((q, i) => `<li><span>Z${i + 1} ${nz[i]}<small>${i === 0 ? `menos de ${lim[0]}` : i === 4 ? `${lim[3]} o más` : `${lim[i - 1]} a ${lim[i] - 1}`}</small></span><div class="medidor"><i class="z${i + 1}" style="width:${(q / t) * 100}%"></i></div><b>${dur(q)}</b></li>`).join('')}</ul><p class="tenue">Coros entrega el pulso como promedio de cada minuto; los picos cortos no se ven.</p></section>`));
   }
   return out;
 }
@@ -135,10 +138,13 @@ export async function reducir(file) {
 const opcionesDep = (v) => Object.entries(DEPORTES).map(([k, d]) => `<option value="${k}"${k === v ? ' selected' : ''}>${d.nombre}</option>`).join('');
 export function editarActividad(a) {
   const nueva = !a; const E = D.equipo(); const eqSel = a?.equipo === undefined ? 'auto' : a.equipo || 'ninguno';
-  const ahora = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const conFecha = nueva || a.fuente === 'manual';      // lo de Coros y Strava trae su fecha y duración
+  const ultimo = D.actividades().find((x) => x.fuente === 'manual')?.deporte || 'correr';
+  const local = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const ahora = local(nueva ? Date.now() : a.inicio * 1000); const dura = nueva ? 2700 : a.duracion;
   const h = hoja(nueva ? 'Nueva actividad' : 'Editar actividad', `<form class="form"><label>Título<input name="nombre" maxlength="80" value="${esc(a?.nombre || '')}" ${nueva ? 'placeholder="Natación con Laura"' : ''}></label>
-    <label>Deporte<select name="deporte">${opcionesDep(a?.deporte || 'fuerza')}</select></label>
-    ${nueva ? `<label>Inicio<input type="datetime-local" name="inicio" value="${ahora}" required></label><div class="par"><label>Horas<input type="number" name="h" min="0" max="48" value="0" inputmode="numeric"></label><label>Minutos<input type="number" name="min" min="0" max="59" value="45" inputmode="numeric"></label></div>` : ''}
+    <label>Deporte<select name="deporte">${opcionesDep(a?.deporte || ultimo)}</select></label>
+    ${conFecha ? `<label>Inicio<input type="datetime-local" name="inicio" value="${ahora}" required></label><div class="par"><label>Horas<input type="number" name="h" min="0" max="48" value="${Math.floor(dura / 3600)}" inputmode="numeric"></label><label>Minutos<input type="number" name="min" min="0" max="59" value="${Math.floor(dura / 60) % 60}" inputmode="numeric"></label></div>` : ''}
     ${nueva ? '<details><summary>Más detalles (distancia, nota, esfuerzo)</summary><div class="form">' : ''}<div class="par"><label>Distancia (m)<input type="number" name="distancia" min="0" step="1" value="${a?.distancia ?? ''}" inputmode="numeric"></label>${nueva ? '<label>Pulso medio<input type="number" name="fcMedia" min="30" max="230" inputmode="numeric"></label>' : ''}</div>
     <label>Nota<textarea name="nota" rows="3" placeholder="Cómo te sentiste, molestias, clima">${esc(a?.nota || '')}</textarea></label>
     <label>Esfuerzo <output>${a?.esfuerzo ? `${a.esfuerzo}/10` : 'sin marcar'}</output><input type="range" name="esfuerzo" min="0" max="10" value="${a?.esfuerzo || 0}"></label>
@@ -150,13 +156,14 @@ export function editarActividad(a) {
     const c = { nombre: v.nombre.trim() || deporte(v.deporte).nombre, deporte: v.deporte, nota: v.nota.trim(), esfuerzo: Number(v.esfuerzo), equipo: v.equipo === 'auto' ? undefined : v.equipo === 'ninguno' ? null : v.equipo };
     const d = v.distancia === '' ? null : Number(v.distancia);
     try {
-      if (nueva) {
-        const duracion = Number(v.h || 0) * 3600 + Number(v.min || 0) * 60; if (!duracion) { aviso('Escribe cuánto duró: al menos 1 minuto.', true); f.min.focus(); return; }
-        const t = new Date(v.inicio); const { equipo, ...r } = c;
+      const duracion = Number(v.h || 0) * 3600 + Number(v.min || 0) * 60; const t = conFecha ? new Date(v.inicio) : null;
+      if (conFecha && !duracion) { aviso('Escribe cuánto duró: al menos 1 minuto.', true); f.min.focus(); return; }
+      if (nueva) { const { equipo, ...r } = c;
         const id = await D.crear({ ...r, ...(equipo !== undefined ? { equipo } : {}), inicio: t.getTime() / 1000, tz: -t.getTimezoneOffset(), duracion, total: duracion, distancia: d, fcMedia: Number(v.fcMedia) || null });
         h.cerrar(); location.hash = `#/actividad/${id}`;
       } else {
         if (d !== a.distancia) { if (d === a.distanciaReloj) { c.distancia = null; c.limpiar = false; } else c.distancia = d; }
+        if (conFecha && (v.inicio !== ahora || duracion !== Math.floor(dura / 60) * 60)) Object.assign(c, { inicio: t.getTime() / 1000, tz: -t.getTimezoneOffset(), duracion, total: duracion });
         await D.editar(a.id, c); h.cerrar(); aviso('Guardado');
       }
     } catch (x) { aviso(x.message, true); }

@@ -26,6 +26,28 @@ export function intensidad(acts, limites) {
   return { z, t, n, de: acts.length, suave: t ? (z[0] + z[1]) / t : null, media: t ? z[2] / t : null, dura: t ? (z[3] + z[4]) / t : null };
 }
 
+/** Minutos en Z1+Z2 de cada semana. `cubierto` = parte del tiempo aeróbico que trae pulso: con poca, la semana no se compara. */
+export function suavesPorSemana(acts, limites, hoy = hoyDia(), cuantas = 10) {
+  return Array.from({ length: cuantas }, (_, i) => {
+    const lunes = lunesDe(hoy) - 7 * (cuantas - 1 - i);
+    const s = acts.filter((a) => !a.excluida && a.deporte !== 'fuerza' && lunesDe(diaDe(a)) === lunes && diaDe(a) <= hoy);
+    const x = intensidad(s, limites); const total = s.reduce((t, a) => t + (a.duracion || 0), 0);
+    const con = s.filter((a) => a.an?.hz && !a.pulsoDudoso).reduce((t, a) => t + (a.duracion || 0), 0);
+    return { lunes, min: Math.round((x.z[0] + x.z[1]) / 60), cubierto: total ? con / total : null };
+  });
+}
+
+/**
+ * Salida larga: subir más de 10 % sobre la carrera más larga de los últimos 30 días se asocia con más lesiones
+ * (Frandsen 2025, BJSM; es asociación, no causa). Con menos de 3 carreras en el mes no hay base para dar un tope.
+ */
+export function topeLargo(acts, hoy = hoyDia()) {
+  const s = acts.filter((a) => !a.excluida && !a.ritmoDudoso && a.distancia && ['correr', 'pista', 'trail', 'cinta'].includes(a.deporte) && diaDe(a) > hoy - 30 && diaDe(a) <= hoy);
+  if (s.length < 3) return { n: s.length, max: null, tope: null, a: null };
+  const a = s.reduce((m, x) => (x.distancia > m.distancia ? x : m));
+  return { n: s.length, max: a.distancia, tope: a.distancia * 1.1, a };
+}
+
 // ───────── Carga ─────────
 /** Carga de los últimos 7 días frente al promedio semanal de las 4 semanas anteriores. */
 export function rampa(acts, hoy = hoyDia()) {

@@ -124,6 +124,15 @@ prueba('plan: hecho solo si hay actividad del mismo deporte ese día, y cada una
   assert.deepEqual(r.map((x) => x.estado), ['sin', 'hecho', 'hoy', 'proximo']);
   assert.deepEqual(semanaPlan(r, dia('2026-12-23')), { total: 4, hechos: 1, minutos: 0 });
 });
+prueba('analítica: tope de salida larga solo con 3 carreras en 30 días, sin contar las dudosas', () => {
+  const hoy = dia('2026-12-23'); const s = [act('2026-12-20T07:00', { distancia: 8000 }), act('2026-12-10T07:00', { distancia: 10000 }), act('2026-12-05T07:00', { distancia: 30000, ritmoDudoso: true }), act('2026-10-01T07:00', { distancia: 21000 })];
+  assert.equal(an.topeLargo(s, hoy).tope, null);
+  assert.equal(Math.round(an.topeLargo([...s, act('2026-12-01T07:00')], hoy).tope), 11000);
+});
+prueba('analítica: minutos suaves por semana y cuánto de la semana trae pulso', () => {
+  const s = an.suavesPorSemana([act('2026-12-22T07:00', { an: { hz: [1800] } }), act('2026-12-23T07:00')], [120, 138, 156, 172], dia('2026-12-23'), 2);
+  assert.deepEqual(s.map((q) => [q.min, q.cubierto]), [[0, null], [30, 0.5]]);
+});
 
 let mal = 0;
 for (const [n, fn] of casos) { try { await fn(); console.log('ok   ', n); } catch (e) { mal++; console.log('FALLA', n, '\n', e.message); } }

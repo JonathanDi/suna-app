@@ -1,5 +1,5 @@
 // Guarda la app para abrirla sin internet. Subir VERSION en cada publicación.
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = `suna-${VERSION}`;
 const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/anual.css', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   ...['app', 'analitica', 'limpieza', 'anual', 'ui/anual', 'plan', 'ui/plan', 'ui/analitica', 'calculos', 'datos', 'deportes', 'fit', 'procesar', 'repo', 'ui/base', 'ui/compartir', 'ui/detalle', 'ui/graficas', 'ui/inicio', 'ui/lista', 'ui/mapa', 'ui/mas', 'ui/progreso'].map((f) => `js/${f}.js`)];
