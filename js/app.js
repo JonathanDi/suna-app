@@ -4,11 +4,12 @@ import { inicio } from './ui/inicio.js';
 import { lista, registro, dia } from './ui/lista.js';
 import { detalle, editarActividad } from './ui/detalle.js';
 import { anual } from './ui/anual.js';
+import { plan } from './ui/plan.js';
 import { analitica } from './ui/analitica.js';
 import { mas, objetivos, equipo, mapa, importar, ajustes, refrescarPasos } from './ui/mas.js';
 
-const RUTAS = { '': inicio, actividades: lista, registro, dia, actividad: detalle, analitica, progreso: (c) => analitica(c, 'volumen'), mas, objetivos, equipo, mapa, importar, ajustes, anual };
-const PADRE = { actividades: 'historial', registro: 'historial', actividad: 'historial', dia: 'historial', objetivos: 'mas', equipo: 'mas', mapa: 'mas', anual: 'mas', importar: 'mas', ajustes: 'mas' };
+const RUTAS = { '': inicio, actividades: lista, registro, dia, actividad: detalle, analitica, progreso: (c) => analitica(c, 'volumen'), mas, objetivos, equipo, mapa, importar, ajustes, anual, plan };
+const PADRE = { actividades: 'historial', registro: 'historial', actividad: 'historial', dia: 'historial', objetivos: 'mas', equipo: 'mas', mapa: 'mas', anual: 'mas', plan: 'mas', importar: 'mas', ajustes: 'mas' };
 const vista = document.getElementById('vista'); let actual = null; let navegado = false; const alturas = new Map();
 
 function pintar(conservar = false) {
@@ -29,10 +30,18 @@ function pintar(conservar = false) {
 const tema = () => { const t = D.ajuste('tema'); if (t === 'auto') delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = t; };
 const boton = document.getElementById('estado');
 function estado() {
-  const s = D.sync; boton.dataset.e = s.estado;
-  boton.querySelector('span').textContent = { apagado: 'Sin conectar', listo: 'Al día', sincronizando: 'Sincronizando', error: 'Error', prueba: 'Datos locales' }[s.estado];
+  const s = D.sync; boton.dataset.e = s.coros ? 'sincronizando' : s.estado;
+  const r = D.revisadoCoros(); const coros = D.estadoCoros().conexion === 'activa';
+  boton.querySelector('span').textContent = s.coros ? 'Buscando en Coros' : s.estado === 'listo' && coros && r ? `Coros ${haceRato(r)}` : { apagado: 'Sin conectar', listo: 'Al día', sincronizando: 'Sincronizando', error: 'Error', prueba: 'Datos locales' }[s.estado];
+  boton.title = coros ? 'Buscar actividades nuevas en Coros' : 'Sincronizar';
 }
-boton.onclick = () => { if (['apagado', 'prueba'].includes(D.sync.estado)) location.hash = '#/ajustes'; else D.sincronizar().then(() => aviso('Al día'), (e) => aviso(e.message, true)); };
+const haceRato = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 2 ? 'al día' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.floor(m / 60)} h` : `hace ${Math.floor(m / 1440)} d`; };
+const llegaron = (k) => aviso(k === 1 ? 'Llegó 1 actividad nueva' : `Llegaron ${k} actividades nuevas`);
+setInterval(() => estado(), 60000);
+boton.onclick = () => { if (['apagado', 'prueba'].includes(D.sync.estado)) location.hash = '#/ajustes'; else if (D.estadoCoros().conexion !== 'activa') D.sincronizar().then(() => aviso('Al día'), (e) => aviso(e.message, true));
+  else if (D.sync.coros) { aviso('Ya estoy buscando en Coros.'); D.sincronizar().catch(() => {}); }
+  else { aviso('Buscando en Coros. Tarda menos de un minuto.'); D.sincronizar().then(() => D.consultarCoros({ forzar: true })).then((k) => { if (k) llegaron(k); else aviso('No hay actividades nuevas en Coros. ¿El reloj ya se sincronizó con la app de Coros?'); }, (e) => aviso(e.message, true)); }
+};
 document.querySelectorAll('[data-nueva]').forEach((b) => { b.onclick = () => editarActividad(null); });
 
 // Regreso de Coros: ?code=…&state=… Se quita de la dirección enseguida y se entrega al workflow, que es quien puede usarlo.
@@ -62,7 +71,7 @@ D.alCambiar((q) => {
   const e = document.activeElement;
   if (location.hash !== '#/importar' && !(vista.contains(e) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.tagName))) pintar(true);
 });
-D.sincronizarSolo();
+D.sincronizarSolo(llegaron);
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const habia = Boolean(navigator.serviceWorker.controller); navigator.serviceWorker.register('sw.js');

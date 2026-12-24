@@ -4,7 +4,7 @@ Registro personal de entrenamientos: PWA sin dependencias ni compilación, aloja
 
 ## Cómo funciona
 
-1. Un workflow del repositorio privado (`sync/suna-coros.yml`) corre 6 veces al día, consulta el MCP oficial de Coros y guarda `actividades.json`, `series/` y los FIT originales.
+1. Un workflow del repositorio privado (`sync/suna-coros.yml`) está programado cada 30 minutos (GitHub puede retrasarlo), y la app lo pide al abrirse, al volver a ella y al tocar el botón de estado; consulta el MCP oficial de Coros y guarda `actividades.json`, `series/` y los FIT originales.
 2. La app lee esos archivos con la API de GitHub. Lo que se escribe en la app (títulos, notas, fotos, objetivos, equipo) va a `cuaderno.json`, que Coros nunca toca.
 3. La app guarda todo en el dispositivo y abre sin internet.
 

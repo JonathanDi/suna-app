@@ -4,6 +4,7 @@ import * as c from '../js/calculos.js';
 import { analizarLargos, codificar, decodificar, simplificar } from '../js/procesar.js';
 import { leerLista, leerPulso, leerResumen } from '../sync/textos.mjs';
 import { limpiarActividad, sinDuplicados } from '../js/limpieza.js';
+import { cumplimiento, semanaPlan } from '../js/plan.js';
 import * as an from '../js/analitica.js';
 import { nombreBonito } from '../js/deportes.js';
 
@@ -116,6 +117,12 @@ prueba('analítica: pronóstico de Riegel y ritmo a pulso fijo', () => {
 prueba('analítica: técnica y tierra baja no se mezclan', () => {
   assert.equal(an.corridas([act('2026-01-01T07:00', { nombre: 'Técnica de carrera' })]).length, 0);
   assert.equal(an.altitud({ nombre: 'Carrera en Cali' }), 'baja'); assert.equal(an.altitud({ nombre: 'Fondo' }), null);
+});
+prueba('plan: hecho solo si hay actividad del mismo deporte ese día, y cada una cumple uno', () => {
+  const p = [{ dia: '2026-12-22', deporte: 'piscina' }, { dia: '2026-12-23', deporte: 'correr' }, { dia: '2026-12-23', deporte: 'correr' }, { dia: '2026-12-24', deporte: 'bici' }];
+  const r = cumplimiento(p, [act('2026-12-22T07:00'), act('2026-12-23T07:00')], dia('2026-12-23'));
+  assert.deepEqual(r.map((x) => x.estado), ['sin', 'hecho', 'hoy', 'proximo']);
+  assert.deepEqual(semanaPlan(r, dia('2026-12-23')), { total: 4, hechos: 1, minutos: 0 });
 });
 
 let mal = 0;

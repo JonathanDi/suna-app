@@ -6,6 +6,7 @@ import { decodificar } from '../procesar.js';
 import { esc, nodo, icono, iconoDep, dist, dur, ritmo, cuando, n, valorMetrica, fDia } from './base.js';
 import { rutaSvg } from './mapa.js';
 import { tiraLargos } from './graficas.js';
+import { panelPlan } from './plan.js';
 
 export function panelRacha(acts) {
   const r = racha(acts); const hoy = hoyDia(); const l = lunesDe(hoy); const con = new Set(acts.map(diaDe));
@@ -56,7 +57,7 @@ export function inicio(cont) {
     cont.innerHTML = `<section class="vacio"><h1>Tu registro está vacío</h1><p>Conecta tu repositorio privado y tu cuenta de Coros para traer tus entrenamientos.</p><a class="btn" href="#/ajustes">Conectar</a></section>`; return;
   }
   const obj = D.objetivos();
-  cont.innerHTML = `<h1 class="oculto">Inicio</h1><div class="dos"><div class="lado">${panelRacha(acts)}
+  cont.innerHTML = `<h1 class="oculto">Inicio</h1><div class="dos"><div class="lado">${panelPlan(acts)}${panelRacha(acts)}
     <section class="bloque"><h2>Esta semana</h2><dl class="claves">${[['Actividades', sem.length], ['Tiempo', dur(sumar(sem, 'tiempo'), true)], ['Carga', n(sumar(sem, 'carga'))]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${ritmoSemanal(acts)}</section>
     <section class="bloque"><div class="cab"><h2>Objetivos</h2><a href="#/objetivos">${obj.length ? 'Editar' : 'Crear uno'}</a></div>${obj.map((o) => tiraObjetivo(o, acts)).join('') || ''}</section></div>
     <div class="muro"></div></div>`;

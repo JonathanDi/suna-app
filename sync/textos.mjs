@@ -67,3 +67,36 @@ export function unir(basico, fit, extra) {
   const { inicio, ...r } = fit;
   return { ...basico, ...r, deporte: basico.deporte, tipoCoros: basico.tipoCoros, inicio: basico.inicio, fcMedia: extra.fcMedia ?? basico.fcMedia ?? r.fcMedia, ...extra, detalle: VERSION_SERIE };
 }
+
+const iso = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
+const deporteDe = (n) => (/nataci|swim/i.test(n) ? 'piscina' : /trote|carrera|rodaje|correr|run/i.test(n) ? 'correr' : /bici|cicl|rodillo|bike/i.test(n) ? 'bici' : /fuerza|core|strength/i.test(n) ? 'fuerza' : 'otro');
+
+/** queryTrainingSchedule → un renglón por entrenamiento programado. `plan` e `n` solo sirven para pedir el detalle. */
+export function leerAgenda(crudo) {
+  const t = texto(crudo); const out = []; let dia = null;
+  for (const bloque of t.split(/\n\s*\n/)) {
+    const lineas = bloque.trim().split('\n');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(lineas[0])) dia = lineas.shift();
+    const n = bloque.match(/idInPlan: (\d+)/)?.[1];
+    if (!dia || !n || !lineas.length) continue;
+    const x = { dia, nombre: lineas[0].trim(), deporte: deporteDe(lineas[0]), n, plan: bloque.match(/Plan ID: (\d+)/)?.[1] || null };
+    const min = bloque.match(/Estimated Time: ([\d:]+)/)?.[1]; if (min) x.min = Math.round(segundos(min) / 60);
+    const km = num(bloque, /Distance: ([\d.]+) km/); if (km) x.km = km;
+    const carga = num(bloque, /Load: ([\d,]+)/); if (carga) x.carga = carga;
+    out.push(x);
+  }
+  return out;
+}
+const curso = (linea) => { try { return JSON.parse(linea.replace(/^Course JSON: /, '')); } catch { return null; } };
+/** queryScheduledWorkoutDetails → la descripción (el drill del día). */
+export const leerDescripcion = (crudo) => curso(texto(crudo).split('\n').find((l) => l.startsWith('Course JSON: ')) || '')?.courseDescription || '';
+/** queryTrainingPlanDetails → Map("2026-12-26|Nombre" → descripción). */
+export function leerDiasPlan(crudo) {
+  const out = new Map(); let dia = null;
+  for (const l of texto(crudo).split('\n')) {
+    const d = l.match(/^Day \d+ - (\d{4}-\d{2}-\d{2})/); if (d) { dia = d[1]; continue; }
+    if (!dia || !l.startsWith('Course JSON: ')) continue;
+    const c = curso(l); if (c?.courseName) out.set(`${dia}|${c.courseName}`, c.courseDescription || '');
+  }
+  return out;
+}

@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { leerFit } from '../js/fit.js';
 import { procesarFit } from '../js/procesar.js';
 import { reprocesar } from './reprocesar.mjs';
-import { leerLista, leerPulso, leerResumen, unir } from './textos.mjs';
+import { leerLista, leerPulso, leerResumen, unir, leerAgenda, leerDescripcion, leerDiasPlan } from './textos.mjs';
 
 const BASE = process.env.COROS_URL || 'https://mcpus.coros.com';
 const DATOS = process.env.DATOS || '.';
@@ -45,7 +45,7 @@ function descifrar(archivo) {
 function subir(mensaje) {
   if (!CON_GIT) return;
   const git = (...a) => execFileSync('git', a, { cwd: DATOS, stdio: ['ignore', 'pipe', 'inherit'] }).toString();
-  git('add', '-A', '--', 'actividades.json', 'estado.json', 'series', 'originales', ...[CREDENCIAL, PENDIENTE].filter((n) => fs.existsSync(f(n)) || git('ls-files', n).trim()));
+  git('add', '-A', '--', 'actividades.json', 'estado.json', 'series', 'originales', ...['plan.json', CREDENCIAL, PENDIENTE].filter((n) => fs.existsSync(f(n)) || git('ls-files', n).trim()));
   if (!git('diff', '--cached', '--name-only').trim()) return;
   git('commit', '-q', '-m', mensaje);
   for (let i = 1; ; i++) {
@@ -161,6 +161,29 @@ class Coros {
 
 const aaaammdd = (s, tz = -300) => new Date((s + tz * 60) * 1000).toISOString().slice(0, 10).replace(/-/g, '');
 
+/**
+ * Entrenamientos programados (14 días atrás y 14 adelante) con su descripción → plan.json.
+ * Las descripciones se piden una vez al día; el resto de las corridas las reutiliza.
+ */
+export async function traerPlan(c, ahora = Date.now() / 1000) {
+  const agenda = leerAgenda(await c.usar('queryTrainingSchedule', { startDate: aaaammdd(ahora - 14 * 86400), endDate: aaaammdd(ahora + 14 * 86400) }));
+  const previo = leerJson('plan.json', { dias: [] }); const hoy = aaaammdd(ahora);
+  const sabidas = new Map(previo.leido === hoy ? previo.dias.map((x) => [`${x.dia}|${x.nombre}`, x.desc]) : []);
+  const planes = new Map();
+  for (const x of agenda) {
+    const k = `${x.dia}|${x.nombre}`;
+    if (sabidas.has(k)) x.desc = sabidas.get(k);
+    else if (x.plan) {
+      // Una ventana del plan cubre 28 días: con la de inicio alcanza para todo el rango.
+      if (!planes.has(x.plan)) planes.set(x.plan, leerDiasPlan(await c.usar('queryTrainingPlanDetails', { planId: x.plan, startDay: aaaammdd(ahora - 14 * 86400), endDay: aaaammdd(ahora + 13 * 86400) })));
+      x.desc = planes.get(x.plan).get(k) || '';
+    } else x.desc = leerDescripcion(await c.usar('queryScheduledWorkoutDetails', { date: x.dia.replace(/-/g, ''), idInPlan: x.n }));
+    delete x.n; delete x.plan;
+  }
+  if (JSON.stringify(agenda) !== JSON.stringify(previo.dias) || previo.leido !== hoy) escribir('plan.json', { leido: hoy, dias: agenda });
+  return agenda.length;
+}
+
 export async function sincronizar(token) {
   const doc = leerJson('actividades.json', { app: 'suna', items: [] });
   const est = leerJson('estado.json', {});
@@ -188,6 +211,9 @@ export async function sincronizar(token) {
   };
   estado({ listaCompleta: true });
   guardar(`coros: ${nuevas} actividad(es) nueva(s)`);
+
+  // El plan es un extra: si Coros no lo entrega, las actividades se siguen sincronizando.
+  try { console.log(`Plan: ${await traerPlan(c, ahora)} entrenamientos programados.`); guardar('coros: plan'); } catch (e) { console.log(`Plan no disponible: ${e.message}`); }
 
   // 2. Detalle (ruta, pulso y carga), de la más reciente a la más antigua, sin pasar el cupo diario de Coros.
   const hoy = aaaammdd(ahora);

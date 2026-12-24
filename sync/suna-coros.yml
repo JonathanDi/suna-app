@@ -1,10 +1,11 @@
 # Va en el repositorio PRIVADO de datos: .github/workflows/suna-coros.yml
 # Necesita un secreto del repositorio: SUNA_CLAVE (32+ caracteres al azar; cifra la credencial de Coros).
-# Costo: ~1 minuto por corrida. 6 al día = ~180 de los 2.000 minutos gratis al mes.
+# Costo: ~1 minuto por corrida. 38 al día = ~1.200 de los 2.000 minutos gratis al mes; el resto queda para las que pide la app.
+# GitHub no garantiza la hora de las corridas programadas: por eso la app además consulta al abrirse.
 name: suna-coros
 on:
   schedule:
-    - cron: '7 12,14,16,18,22,2 * * *'   # 7, 9 y 11 a. m., 1, 5 y 9 p. m. en Colombia
+    - cron: '13,43 10-23,0-4 * * *'   # cada 30 min, de 5 a. m. a 11:43 p. m. en Colombia
   workflow_dispatch:
     inputs:
       orden:

@@ -8,7 +8,7 @@ const local = ['localhost', '127.0.0.1'].includes(location.hostname);
 export const AJUSTES = { zonas: [120, 138, 156, 172], tema: 'auto', nombre: '' };
 const VACIO = () => ({ ediciones: {}, extras: {}, objetivos: {}, equipo: {}, ajustes: {} });
 
-let base = []; let cuaderno = VACIO(); let config = {}; let estado = {}; let cache = null;
+let base = []; let cuaderno = VACIO(); let config = {}; let estado = {}; let plan = []; let cache = null;
 export const sync = { estado: 'apagado', error: null, ultima: null, coros: false };
 const oyentes = new Set();
 export const alCambiar = (fn) => { oyentes.add(fn); return () => oyentes.delete(fn); };
@@ -31,11 +31,13 @@ const quitar = (a, k) => tx(a, 'readwrite', (s) => s.delete(k));
 
 export async function iniciar() {
   [base, cuaderno, config, estado] = [await leer('kv', 'base') || [], { ...VACIO(), ...(await leer('kv', 'cuaderno')) }, await leer('kv', 'config') || {}, await leer('kv', 'estado') || {}];
+  plan = await leer('kv', 'plan') || [];
   sync.ultima = config.ultima || null; sync.estado = config.repo ? 'listo' : 'apagado';
   if (local && !config.repo) {
     const r = await fetch('privado/actividades.json').catch(() => null);
     if (r?.ok) {
       base = (await r.json()).items; sync.estado = 'prueba';
+      const p = await fetch('privado/plan.json').catch(() => null); if (p?.ok) plan = (await p.json()).dias;
       const c = await fetch('privado/cuaderno.json').catch(() => null);
       if (c?.ok) cuaderno = { ...VACIO(), ...fusionar(cuaderno, (await c.json()).datos).out };
     }
@@ -71,6 +73,7 @@ export const equipo = () => vivos('equipo');
 export const ajuste = (k) => cuaderno.ajustes[k]?.v ?? AJUSTES[k];
 export const configuracion = () => ({ ...config });
 export const estadoCoros = () => estado;
+export const planeado = () => plan;
 
 // ───────── Escritura ─────────
 async function anotar(col, id, x) {
@@ -136,13 +139,14 @@ export function sincronizar() {
 async function ciclo() {
   const repo = crearRepo(config.repo, config.token);
   for (let intento = 1; ; intento++) {
-    const cabeza = await repo.cabeza(); const antes = cabeza === config.cabeza ? null : JSON.stringify(base); const mio = JSON.stringify(cuaderno);
+    const cabeza = await repo.cabeza(); const antes = cabeza === config.cabeza ? null : JSON.stringify([base, plan]); const mio = JSON.stringify(cuaderno);
     let remoto = config.cuadernoRemoto || VACIO();
     if (cabeza !== config.cabeza) {
-      const [a, c, e] = await Promise.all(['actividades.json', 'cuaderno.json', 'estado.json'].map((p) => repo.leer(p, cabeza).then((b) => b && b.text())));
+      const [a, c, e, p] = await Promise.all(['actividades.json', 'cuaderno.json', 'estado.json', 'plan.json'].map((p) => repo.leer(p, cabeza).then((b) => b && b.text())));
       if (a) base = JSON.parse(a).items;
       remoto = c ? JSON.parse(c).datos : VACIO();
       estado = e ? JSON.parse(e) : {};
+      plan = p ? JSON.parse(p).dias : [];
     }
     const r = fusionar(cuaderno, remoto);
     cuaderno = { ...VACIO(), ...r.out };
@@ -156,9 +160,9 @@ async function ciclo() {
       remoto = structuredClone(cuaderno);
     }
     config.cabeza = nueva; config.cuadernoRemoto = remoto;
-    await Promise.all([poner('kv', 'base', base), poner('kv', 'cuaderno', cuaderno), poner('kv', 'estado', estado), poner('kv', 'config', config)]);
+    await Promise.all([poner('kv', 'base', base), poner('kv', 'cuaderno', cuaderno), poner('kv', 'estado', estado), poner('kv', 'plan', plan), poner('kv', 'config', config)]);
     // Solo se redibuja si llegó algo distinto: si no, se perderían el zoom del mapa y lo que esté abierto
-    if ((antes && antes !== JSON.stringify(base)) || mio !== JSON.stringify(cuaderno)) avisar('datos');
+    if ((antes && antes !== JSON.stringify([base, plan])) || mio !== JSON.stringify(cuaderno)) avisar('datos');
     return;
   }
 }
@@ -186,14 +190,28 @@ async function esperarCoros(orden, extra) {
   throw new Error('GitHub no terminó a tiempo. Revisa la pestaña Actions del repositorio de datos.');
 }
 
-export function sincronizarSolo() {
-  if (config.repo) {
-    sincronizar().then(() => {
-      // Al abrir la app: si Coros lleva más de 2 h sin consultarse, se pide una sincronización (cuida los minutos gratis).
-      const hace = Date.now() - Math.max(Date.parse(estado.ultima || 0) || 0, config.pedido || 0);
-      if (estado.conexion === 'activa' && hace > 2 * 3600e3) { config.pedido = Date.now(); poner('kv', 'config', config); pedirCoros('sincronizar').catch(() => {}); }
-    }).catch(() => {});
-  }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && config.repo && Date.now() - (sync.ultima || 0) > 60000) sincronizar().catch(() => {}); });
+/** Última vez que Coros se consultó, según el repositorio. */
+export const revisadoCoros = () => Date.parse(estado.ultima || 0) || 0;
+export const ESPERA_COROS = 15 * 60000;
+
+/**
+ * Busca actividades nuevas en Coros. Sola, no insiste antes de 15 min (cuida los minutos gratis de GitHub);
+ * con `forzar` (el toque en el botón) pregunta siempre. Devuelve cuántas actividades nuevas llegaron, o null si no tocaba.
+ */
+export async function consultarCoros({ forzar = false } = {}) {
+  if (!config.repo || estado.conexion !== 'activa' || sync.coros) return null;
+  if (!forzar && Date.now() - Math.max(revisadoCoros(), config.pedido || 0) < ESPERA_COROS) return null;
+  const antes = new Set(base.map((a) => a.id));
+  config.pedido = Date.now(); await poner('kv', 'config', config);
+  await pedirCoros('sincronizar');
+  return base.filter((a) => !antes.has(a.id)).length;
+}
+
+export function sincronizarSolo(alLlegar = () => {}) {
+  const revisar = () => sincronizar().then(() => consultarCoros()).then((k) => { if (k) alLlegar(k); }).catch(() => {});
+  if (config.repo) revisar();
+  const visible = () => document.visibilityState === 'visible' && config.repo;
+  document.addEventListener('visibilitychange', () => { if (visible() && Date.now() - (sync.ultima || 0) > 60000) revisar(); });
+  setInterval(() => { if (visible()) revisar(); }, 10 * 60000);      // con la app abierta también se mira sola
 }
 export async function respaldo() { return { app: 'suna', fecha: new Date().toISOString(), actividades: base, cuaderno }; }
