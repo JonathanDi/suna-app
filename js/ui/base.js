@@ -32,6 +32,7 @@ export const fDiaAnio = f({ day: 'numeric', month: 'short', year: 'numeric' });
 export const fLargo = f({ weekday: 'long', day: 'numeric', month: 'long' });
 export const fMes = f({ month: 'long', year: 'numeric' });
 export const fMesCorto = f({ month: 'short' });
+export const fechaCorta = (dia) => fechaDe(dia).getUTCDate();
 export const hora = (a) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date((a.inicio + (a.tz ?? -300) * 60) * 1000));
 export function cuando(a) { const d = diaDe(a); const h = hoyDia() - d; return `${h === 0 ? 'Today' : h === 1 ? 'Yesterday' : `${fLargo(d)}${isoDe(d).slice(0, 4) !== isoDe(hoyDia()).slice(0, 4) ? `, ${isoDe(d).slice(0, 4)}` : ''}`}${a.sinHora ? '' : ` at ${hora(a)}`}`; }
 export const isoDe = (dia) => fechaDe(dia).toISOString().slice(0, 10);
@@ -43,8 +44,17 @@ const T = {
   correr: '<circle cx="15" cy="4.5" r="1.7"/><path d="m8 9 4-2 3 2 1 3 3 1M12 7l-2 6 4 3 1 5M10 13l-2 4-4 1"/>', nadar: '<circle cx="17" cy="8" r="1.8"/><path d="m4 13 6-5 4 5M3 17c2 0 2-1.3 4.500-1.300S10 17 12 17s2.500-1.300 4.500-1.300S19 17 21 17M3 21c2 0 2-1.300 4.500-1.300S10 21 12 21s2.500-1.300 4.500-1.300S19 21 21 21"/>',
   bici: '<circle cx="6" cy="16" r="3.500"/><circle cx="18" cy="16" r="3.500"/><path d="m6 16 4-7h5l3 7M10 9l3 7H6M15 9l-1-3h3M8.500 7h3"/>', otros: '<path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/>',
   compartir: '<path d="M12 15V4M8 7.500 12 4l4 3.500M6 11v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8"/>', editar: '<path d="m5 19 1-4L16 5l3 3L9 18Z"/>', atras: '<path d="m14 6-6 6 6 6"/>', adelante: '<path d="m10 6 6 6-6 6"/>',
+  sube: '<path d="M7 17 17 7M9 7h8v8"/>', baja: '<path d="M7 7l10 10M17 9v8H9"/>', bien: '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
   cerrar: '<path d="M6 6l12 12M18 6 6 18"/>', foto: '<rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.500"/><path d="M8 6l1.500-2h5L16 6"/>', sync: '<path d="M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 3.500L20 15M20 20v-5h-5"/>',
 };
+// Iconos del menú More
+Object.assign(T, {
+  meta: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".5"/>',
+  zapato: '<path d="M3 17v-7l4 1 3-3 3 4 6 2a3 3 0 0 1 2 3v1H3ZM10 12l2-1.5M12.500 13.500l2-1.500"/>',
+  mapa: '<path d="m9 5-5 2v12l5-2 6 2 5-2V5l-5 2ZM9 5v12M15 7v12"/>',
+  subir: '<path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5"/>',
+  ajustes: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+});
 export const icono = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${T[k] || T.otros}</svg>`;
 export const iconoDep = (d) => `<span class="dep g-${deporte(d).grupo}" title="${deporte(d).nombre}">${icono(deporte(d).grupo)}</span>`;
 

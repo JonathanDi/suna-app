@@ -1,6 +1,7 @@
 // Pantallas del sueño: cómo llegaste a un entreno y qué relación tiene con tu rendimiento.
 import * as D from '../datos.js';
 import { habitual, noches, efecto, nocheDe, vfcBaja, periodos } from '../sueno.js';
+import { descanso } from '../estado.js';
 import { mediana } from '../analitica.js';
 import { diaDe, hoyDia } from '../calculos.js';
 import { nodo, n, fDia, fMes, dur, segmento } from './base.js';
@@ -14,7 +15,7 @@ export function comoLlegaste(a) {
   const dias = D.dormido(); const x = nocheDe(dias, a); if (!x) return '';
   const h = habitual(dias, diaDe(a)); const d = h == null ? null : x.min - h;
   const frente = d == null ? '' : Math.abs(d) < 20 ? ', about your usual' : `, ${horas(Math.abs(d))} ${d > 0 ? 'more' : 'less'} than usual`;
-  return `<section class="bloque"><h2>The night before</h2><p class="resp"><b>${horas(x.min)}</b> of sleep${frente}.</p><p class="tenue">${[x.p && `Sleep score ${x.p}`, vfc(x), x.ini && `${x.ini} to ${x.fin}`].filter(Boolean).join(' · ')}</p></section>`;
+  return `<section class="bloque"><h2>The night before</h2><p class="resp"><b>${horas(x.min)}</b> of sleep${frente}.</p><p class="tenue">${[`Sleep score ${descanso(dias, diaDe(a)).valor}`, vfc(x), x.ini && `${x.ini} to ${x.fin}`].filter(Boolean).join(' · ')}</p></section>`;
 }
 
 const tono = (min) => (min ? (min < 360 ? 'z4' : min < 450 ? 'z3' : 'z2') : '');
@@ -30,9 +31,9 @@ function historial(z, dias, bloque) {
     let filas; let todas; let pie; let cuando;
     if (vista === 'dias') {
       const u = noches(dias); todas = u.filter((x) => x.min); cuando = 'over the last 14 days';
-      filas = u.slice().reverse().map((x) => [fDia(x.dia), x.min || 0, x.min ? `${horas(x.min)}${x.p ? ` · ${x.p}` : ''}` : 'no data', tono(x.min)]);
+      filas = u.slice().reverse().map((x) => [fDia(x.dia), x.min || 0, x.min ? `${horas(x.min)} · ${descanso(dias, x.dia).valor}` : 'no data', tono(x.min)]);
       const prev = noches(dias, 60).filter((x) => x.min); const bajas = todas.filter((x) => vfcBaja(x)).length;
-      pie = `Main sleep only, without naps. Next to the hours: Coros sleep score.${prev.length >= 30 ? ` Your usual night: ${horas(Math.round(mediana(prev.map((x) => x.min))))}.` : ''}${bajas ? ` HRV was below your range on ${bajas} of these nights.` : ''}`;
+      pie = `Main sleep only, without naps. Next to the hours: the same Sleep score you see on Home.${prev.length >= 30 ? ` Your usual night: ${horas(Math.round(mediana(prev.map((x) => x.min))))}.` : ''}${bajas ? ` HRV was below your range on ${bajas} of these nights.` : ''}`;
     } else {
       const g = periodos(dias, vista); cuando = vista === 'semanas' ? `over the last ${g.length} weeks` : 'since your first recorded night';
       const desde = g[0]?.desde ?? 0; todas = noches(dias, hoyDia() - desde + 1).filter((x) => x.min);

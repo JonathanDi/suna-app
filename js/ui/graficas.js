@@ -43,33 +43,50 @@ export function lineas(series, op) {
   return el;
 }
 
-/** Barras apiladas. filas: [{etiqueta, titulo, partes:[{clase, nombre, v}], total}]. op: {alto, fy, alElegir, elegida} */
+/**
+ * Barras apiladas. filas: [{etiqueta, titulo, partes:[{clase, nombre, v}], total}].
+ * op: {alto, fy, minimo, pasoY, media: {v, texto}, vacio, elegida, alElegir}. Con `alElegir`, la barra se elige tocando o con las flechas del teclado;
+ * `el.elegir(i)` cambia la elegida sin volver a dibujar.
+ */
 export function barras(filas, op) {
-  const el = nodo(`<div class="graf barras" role="img" aria-label="${esc(op.etiqueta || '')}"><svg></svg><div class="globo" hidden></div></div>`);
+  const el = nodo(`<div class="graf barras" role="${op.alElegir ? 'slider' : 'img'}" aria-label="${esc(op.etiqueta || '')}"><svg></svg><div class="globo" hidden></div></div>`);
   const svg = el.querySelector('svg'); const globo = el.querySelector('.globo'); const H = op.alto || 170; const M = { a: 10, b: 22, i: op.margen || 44, d: 4 };
-  const max = Math.max(...filas.map((f) => f.total), op.minimo || 1); const tick = op.pasoY?.(max) || paso(max, 3); const tope = Math.ceil(max / tick) * tick; let W = 0;
+  const max = Math.max(...filas.map((f) => f.total), op.media?.v || 0, op.minimo || 1); const tick = op.pasoY?.(max) || paso(max, 3); const tope = Math.ceil(max / tick) * tick; let W = 0; let sel = op.elegida;
   const Y = (v) => M.a + (1 - v / tope) * (H - M.a - M.b);
   function pintar() {
     const w = el.clientWidth; if (!w || w === W) return; W = w; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = `${H}px`;
-    const paso_ = (W - M.i - M.d) / filas.length; const ancho = Math.min(26, paso_ - 3); let h = '';
+    const paso_ = (W - M.i - M.d) / filas.length; const ancho = Math.min(op.alElegir ? 22 : 26, paso_ - 3); let h = '';
     for (let y = 0; y <= tope + 1e-9; y += tick) h += `<line class="reja" x1="${M.i}" x2="${W}" y1="${Y(y)}" y2="${Y(y)}"/><text x="${M.i - 6}" y="${Y(y) + 4}" text-anchor="end">${esc(op.fy(y, true))}</text>`;
     let ult = -99;
     filas.forEach((f, i) => {
       const cx = M.i + paso_ * (i + 0.5); let y = 0; const ps = f.partes.filter((p) => p.v > 0);
+      h += `<g class="col" data-c="${i}">`; if (sel != null) h += `<rect class="foco" x="${cx - paso_ / 2 + 0.5}" y="0" width="${paso_ - 1}" height="${H}" rx="6"/>`;
       ps.forEach((p, k) => {
         const arriba = Y(y + p.v); const abajo = Y(y) - (k ? 2 : 0); y += p.v; const alt = Math.max(1, abajo - arriba); const r = k === ps.length - 1 ? Math.min(4, alt, ancho / 2) : 0; const x = cx - ancho / 2;
         h += `<path class="barra ${p.clase}" d="M${x},${arriba + alt}v${-(alt - r)}q0,${-r} ${r},${-r}h${ancho - 2 * r}q${r},0 ${r},${r}v${alt - r}z"/>`;
       });
       if (f.etiqueta && cx - ult > 38) { ult = cx; h += `<text x="${cx}" y="${H - 5}" text-anchor="middle">${esc(f.etiqueta)}</text>`; }
-      h += `<rect class="toque" data-i="${i}" x="${cx - paso_ / 2}" y="0" width="${paso_}" height="${H - M.b}"/>`;
+      h += `</g><rect class="toque" data-i="${i}" x="${cx - paso_ / 2}" y="0" width="${paso_}" height="${H}"/>`;
     });
-    svg.innerHTML = h;
+    // La referencia va encima de las barras y debajo de la zona de toque; su nombre lleva halo para leerse sobre ellas
+    if (op.media?.v) { const y = Y(op.media.v); h += `<g class="media"><line x1="${M.i}" x2="${W}" y1="${y}" y2="${y}"/><text x="${M.i + 4}" y="${y < 22 ? y + 14 : y - 5}">${esc(op.media.texto)}</text></g>`; }
+    svg.innerHTML = h; marcar();
   }
+  const marcar = () => { svg.classList.toggle('con-foco', sel != null); svg.querySelectorAll('.col').forEach((g, i) => g.classList.toggle('sel', i === sel)); if (op.alElegir) { el.ariaValueNow = sel; el.ariaValueText = `${filas[sel].titulo}: ${op.fy(filas[sel].total)}`; } };
+  el.elegir = (i) => { sel = i; marcar(); };
   new ResizeObserver(pintar).observe(el);
-  el.addEventListener('pointermove', (e) => ver(e)); el.addEventListener('pointerdown', (e) => ver(e)); el.addEventListener('pointerleave', () => { globo.hidden = true; });
+  if (op.alElegir) {
+    el.tabIndex = 0; el.ariaValueMin = 0; el.ariaValueMax = filas.length - 1; marcar();
+    const ir = (i) => { const k = Math.max(0, Math.min(filas.length - 1, i)); if (k !== sel) { el.elegir(k); op.alElegir(k); } };
+    el.addEventListener('click', (e) => { const i = e.target.dataset?.i; if (i != null) ir(Number(i)); });
+    el.addEventListener('keydown', (e) => { const k = { ArrowLeft: sel - 1, ArrowDown: sel - 1, ArrowRight: sel + 1, ArrowUp: sel + 1, Home: 0, End: filas.length - 1 }[e.key]; if (k != null) { e.preventDefault(); ir(k); } });
+  }
+  // Si tocar elige, con el dedo la lectura ya sale arriba de la gráfica: el globo queda para el ratón
+  const leer = (e) => { if (!op.alElegir || e.pointerType === 'mouse') ver(e); };
+  el.addEventListener('pointermove', leer); el.addEventListener('pointerdown', leer); el.addEventListener('pointerleave', () => { globo.hidden = true; });
   function ver(e) {
     const i = e.target.dataset?.i; if (i == null) return; const f = filas[i]; globo.hidden = false;
-    globo.innerHTML = `<b>${esc(f.titulo)}</b>${f.partes.filter((p) => p.v > 0).map((p) => `<span><i class="${p.clase}"></i>${esc(p.nombre)} <strong>${esc(op.fy(p.v))}</strong></span>`).join('') || '<span>No activities</span>'}`;
+    globo.innerHTML = `<b>${esc(f.titulo)}</b>${f.partes.filter((p) => p.v > 0).map((p) => `<span><i class="${p.clase}"></i>${esc(p.nombre)} <strong>${esc(op.fy(p.v))}</strong></span>`).join('') || `<span>${esc(f.vacio || 'No activities')}</span>`}`;
     const cx = Number(e.target.getAttribute('x')) + Number(e.target.getAttribute('width')) / 2; globo.style.left = `${Math.max(0, Math.min(W - globo.offsetWidth, cx - globo.offsetWidth / 2))}px`;
   }
   return el;

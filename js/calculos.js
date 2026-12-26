@@ -66,6 +66,34 @@ export function porSemana(acts, n, metrica, hoy = hoyDia()) {
   return filas;
 }
 
+/** Primer día del mes que está `k` meses después (o antes) del mes de `dia`. */
+export function primerDiaMes(dia, k = 0) { const f = fechaDe(dia); return Date.UTC(f.getUTCFullYear(), f.getUTCMonth() + k, 1) / 1000 / DIA; }
+
+/**
+ * La carga de esta semana frente a la tuya: promedio de las 4 semanas completas anteriores.
+ * "Habitual" = 75–125 % de ese promedio (los mismos límites que Effort). Como la semana está en curso,
+ * el veredicto compara con lo que llevabas en esas semanas hasta este mismo día.
+ * Una semana con entrenos sin carga (sin pulso) no sirve de referencia: se vería más suave de lo que fue.
+ */
+export function semanaCarga(acts, hoy = hoyDia()) {
+  const l = lunesDe(hoy); const validas = acts.filter((a) => !a.excluida && diaDe(a) <= hoy); const de = (a) => a.carga ?? cargaEstimada(a);
+  const mias = validas.filter((a) => diaDe(a) >= l); const carga = mias.reduce((s, a) => s + (de(a) || 0), 0);
+  const estimada = mias.some((a) => a.carga == null && de(a) != null); const sinDato = mias.filter((a) => de(a) == null).length;   // para avisarlo en pantalla
+  const primero = validas.reduce((m, a) => Math.min(m, diaDe(a)), Infinity);
+  const refs = [1, 2, 3, 4].map((k) => l - 7 * k).filter((s) => s >= lunesDe(primero)).map((s) => validas.filter((a) => lunesDe(diaDe(a)) === s)).filter((xs) => xs.every((a) => de(a) != null));
+  const media = (f) => refs.reduce((t, xs) => t + xs.filter(f).reduce((s, a) => s + de(a), 0), 0) / refs.length;
+  const habitual = refs.length >= 3 ? Math.round(media(() => true)) : 0;
+  if (!habitual) return { carga, habitual: null, estimada, sinDato };
+  const aHoy = Math.round(media((a) => diaDe(a) - lunesDe(diaDe(a)) <= hoy - l));
+  const desde = Math.round(habitual * 0.75); const hasta = Math.round(habitual * 1.25);
+  let nivel;
+  if (carga > hasta) nivel = 'alta';
+  else if (hoy - l === 6) nivel = carga < desde ? 'baja' : 'normal';
+  else if (aHoy < habitual * 0.15 && carga <= aHoy * 1.25) nivel = 'empieza';
+  else nivel = carga > aHoy * 1.25 ? 'adelante' : carga < aHoy * 0.75 ? 'atras' : carga >= desde ? 'normal' : 'ritmo';
+  return { carga, habitual, aHoy, desde, hasta, nivel, semanas: refs.length, estimada, sinDato };
+}
+
 /** Acumulado del año, día a día: [[díaDelAño, total]…]. */
 export function acumulado(acts, anio, metrica, hoy = hoyDia()) {
   const ini = Date.UTC(anio, 0, 1) / 1000 / DIA; const fin = Math.min(hoy, Date.UTC(anio + 1, 0, 1) / 1000 / DIA - 1);

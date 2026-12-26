@@ -47,4 +47,6 @@ export function dia(cont, d) {
   if (!/^\d{1,6}$/.test(d || '')) { cont.innerHTML = '<p class="vacio">That day doesn’t exist. <a href="#/actividades">Go to History</a></p>'; return; }
   const xs = D.actividades().filter((a) => diaDe(a) === Number(d));
   cont.innerHTML = `<div class="titulo"><a class="redondo" href="#/registro" aria-label="Back">${icono('atras')}</a><h1>${fDia(Number(d))}</h1></div><ul class="filas">${xs.map(fila).join('')}</ul>`;
+  // Se llega desde Inicio o desde el registro: Atrás vuelve a donde estabas
+  cont.querySelector('.redondo').onclick = (e) => { if (history.state?.interno) { e.preventDefault(); history.back(); } };
 }

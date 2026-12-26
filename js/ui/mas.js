@@ -14,7 +14,7 @@ const sel = (nombre, ops, v) => `<select name="${nombre}">${Object.entries(ops).
 
 export function mas(cont) {
   const it = [...(disponible() ? [['anual', `Your ${new Date().getFullYear()}`, 'Your year in review, ready to share. December only']] : []), ['plan', 'Training plan', 'What’s planned in Coros and what you’ve done'], ['objetivos', 'Goals', 'Targets by week, month or year'], ['equipo', 'Gear', 'Shoes and bikes, with their mileage'], ['mapa', 'Route map', 'All your routes together'], ['importar', 'Import files', 'FIT or GPX from another watch or app'], ['ajustes', 'Settings', 'Coros, repository, zones and theme']];
-  cont.innerHTML = `<div class="titulo"><h1>More</h1></div><ul class="menu">${it.map(([h, t, s]) => `<li><a href="#/${h}"><span><b>${t}</b><small>${s}</small></span>${icono('adelante')}</a></li>`).join('')}</ul>`;
+  cont.innerHTML = `<div class="titulo"><h1>More</h1></div><ul class="menu">${it.map(([h, t, s]) => `<li><a href="#/${h}"><i class="m-ic">${icono({ anual: 'compartir', plan: 'calendario', objetivos: 'meta', equipo: 'zapato', mapa: 'mapa', importar: 'subir', ajustes: 'ajustes' }[h])}</i><span><b>${t}</b><small>${s}</small></span>${icono('adelante')}</a></li>`).join('')}</ul>`;
 }
 
 export function objetivos(cont) {

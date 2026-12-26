@@ -20,7 +20,7 @@ document.addEventListener('visibilitychange', alVolver);
 function pintar(conservar = false) {
   const [, r = '', arg] = location.hash.split('/'); const fn = RUTAS[r] || inicio; const clave = location.hash || '#/';
   if (!conservar && actual) alturas.set(actual, scrollY);
-  const cont = document.createElement('div'); cont.className = `pag p-${r || 'inicio'}`;
+  const cont = document.createElement('div'); cont.className = `pag p-${r || 'inicio'}${conservar ? '' : ' entra'}`;   // la entrada solo al navegar, no al redibujar
   const y = conservar ? scrollY : actual === clave ? scrollY : alturas.get(clave) && r !== 'actividad' ? alturas.get(clave) : 0; actual = clave;
   vista.replaceChildren(cont); dibujado = hoyDia();
   if (!conservar) for (const d of document.querySelectorAll('dialog[open]')) d.close();   // el gesto Atrás no debe dejar una hoja encima
@@ -34,7 +34,7 @@ function pintar(conservar = false) {
 }
 const tema = () => { const t = D.ajuste('tema'); if (t === 'auto') delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = t;
   // La barra del navegador sigue el tema elegido, no solo el del sistema
-  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = t === 'oscuro' || (t === 'auto' && m.media.includes('dark')) ? '#121614' : '#eef0ed'; }); };
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = t === 'oscuro' || (t === 'auto' && m.media.includes('dark')) ? '#090b0a' : '#f0f1ec'; }); };
 const boton = document.getElementById('estado');
 function estado() {
   const s = D.sync; boton.dataset.e = s.coros ? 'sincronizando' : s.estado;
