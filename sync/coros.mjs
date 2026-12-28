@@ -185,7 +185,10 @@ export async function traerPlan(c, ahora = Date.now() / 1000, todo = process.env
     } else x.desc = leerDescripcion(await c.usar('queryScheduledWorkoutDetails', { date: x.dia.replace(/-/g, ''), idInPlan: x.n }));
     delete x.n; delete x.plan;
   }
-  if (JSON.stringify(agenda) !== JSON.stringify(previo.dias) || previo.leido !== hoy) escribir('plan.json', { leido: hoy, dias: agenda });
+  // Lo que ya salió de la ventana se conserva: sin el plan de ese día no hay con qué calificar el entrenamiento
+  const desde = aaaammdd(ahora - 14 * 86400);
+  const dias = [...previo.dias.filter((x) => x.dia.replace(/-/g, '') < desde), ...agenda];
+  if (JSON.stringify(dias) !== JSON.stringify(previo.dias) || previo.leido !== hoy) escribir('plan.json', { leido: hoy, dias });
   return agenda.length;
 }
 

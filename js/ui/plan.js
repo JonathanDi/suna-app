@@ -2,6 +2,7 @@ import * as D from '../datos.js';
 import { hoyDia, lunesDe } from '../calculos.js';
 import { cumplimiento, semanaPlan } from '../plan.js';
 import { esc, iconoDep, icono, fDia } from './base.js';
+import { lineaMolestia } from './nota.js';
 
 const ESTADOS = { hecho: 'Done', hoy: 'Today', proximo: '', sin: 'No record' };
 const DIAS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -17,7 +18,7 @@ export function panelPlan(acts) {
   const s = semanaPlan(filas);
   return `<section class="bloque plan-hoy"><div class="cab"><h2>${deHoy.length ? 'Today’s workout' : 'Up next'}</h2><a href="#/plan">View plan</a></div>
     ${ver.map((p) => `<article class="g-${p.deporte}"><header>${iconoDep(p.deporte)}<div><h3>${esc(p.nombre)}</h3><p>${[deHoy.length ? '' : cuandoEs(p.d, hoy), p.min ? `${p.min} min` : '', p.km ? `${p.km} km` : ''].filter(Boolean).join(' · ')}</p></div>${p.estado === 'hecho' ? `<a class="marca si" href="#/actividad/${p.actividad}">Done</a>` : ''}</header>${desc(p)}</article>`).join('')}
-    ${s.total ? `<p class="tenue">This week: ${s.hechos} of ${s.total} planned done.</p>` : ''}</section>`;
+    ${s.total ? `<p class="tenue">This week: ${s.hechos} of ${s.total} planned done.</p>` : ''}${lineaMolestia(acts)}</section>`;
 }
 
 export function plan(cont) {

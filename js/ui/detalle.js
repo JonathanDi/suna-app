@@ -1,4 +1,5 @@
 import * as D from '../datos.js';
+import { panelNota, panelMolestia, alTocarMolestia } from './nota.js';
 import { comoLlegaste } from './sueno.js';
 import { deporte, DEPORTES } from '../deportes.js';
 import { decodificar } from '../procesar.js';
@@ -35,6 +36,8 @@ export async function detalle(cont, id) {
     <div class="acciones tres"><button class="btn" data-a="compartir">${icono('compartir')} Share</button><button class="btn sec" data-a="foto">${icono('foto')} Photo</button><button class="btn sec" data-a="editar">${icono('editar')} Edit</button><input type="file" accept="image/*" multiple hidden></div>
     ${a.nota ? `<p class="nota grande">${esc(a.nota)}</p>` : ''}
     ${a.esfuerzo || hoyDia() - diaDe(a) > 7 ? '' : `<section class="bloque sentir"><h2>How did it feel?</h2><div class="cinco">${[[2, 'Easy'], [4, 'Moderate'], [6, 'Somewhat hard'], [8, 'Very hard'], [10, 'Max']].map(([v, t]) => `<button type="button" data-esf="${v}">${t}</button>`).join('')}</div></section>`}
+    <div data-nota></div>
+    ${panelMolestia(a, acts)}
     ${porConfirmar(a) ? franjaLimpieza(a) : ''}
     <div class="fotos">${(a.fotos || []).map((f) => `<button type="button" class="foto" data-foto="${esc(f)}" aria-label="View photo"></button>`).join('')}</div>
     <div class="cols"><div data-mapa></div><div class="col-r">
@@ -42,6 +45,7 @@ export async function detalle(cont, id) {
     ${Object.values(a.mejores || {}).some((t) => t <= a.duracion * 1.02) ? `<section class="bloque"><h2>Best efforts in this session</h2><ul class="tramos">${Object.entries(a.mejores).filter(([, t]) => t <= a.duracion * 1.02).map(([k, t]) => { const p = L.find((x) => x.nombre === k)?.puesto; return `<li><span>${distancia(k)}</span><b>${dur(t)}</b>${p ? `<em>${NOMBRE_PUESTO[p]}</em>` : ''}</li>`; }).join('')}</ul></section>` : ''}<div data-lado></div></div>
     ${porConfirmar(a) || !a.limpieza?.length ? '' : `<details class="limpio"${tocada === a.id ? ' open' : ''}><summary>What was cleaned in this session</summary>${franjaLimpieza(a)}</details>`}<div data-serie>${a.detalle ? '<p class="tenue">Loading charts…</p>' : a.fuente === 'strava' ? '<p class="tenue">Imported from Strava: only date, time, distance and elevation.</p>' : a.fuente === 'coros' ? '<p class="tenue">The details (route, charts and splits) haven’t arrived from Coros yet. Coros delivers up to 50 files a day, so history fills in over several days.</p>' : ''}</div></div></article>`;
   cargarFotos(cont);
+  alTocarMolestia(cont, a);
   cont.querySelector('[data-volver]').onclick = (e) => { if (history.length > 1 && document.referrer !== '' || history.state?.interno) { e.preventDefault(); history.back(); } };
   cont.querySelector('.cinco')?.addEventListener('click', async (e) => {
     const v = Number(e.target.dataset.esf); if (!v) return;
@@ -59,6 +63,7 @@ export async function detalle(cont, id) {
   let mapa = null;
   const s = await D.serie(a).catch((e) => { aviso(e.message, true); return null; });
   if (!cont.querySelector('[data-serie]')) return;
+  cont.querySelector('[data-nota]').innerHTML = panelNota(a, acts, s);
   const pts = s?.lat ? s.lat.map((x, i) => [x, s.lng[i]]).filter((p) => p[0] != null) : a.linea ? decodificar(a.linea) : null;
   if (pts?.length > 1) { mapa = crearMapa([{ pts, clase: 'trazo' }], { alto: innerWidth > 900 ? 380 : 280, extremos: true }); cont.querySelector('[data-mapa]').append(mapa.el); }
   const zona = cont.querySelector('[data-serie]'); if (!s) { if (a.detalle) zona.innerHTML = '<p class="tenue">Charts aren’t available offline.</p>'; return; }

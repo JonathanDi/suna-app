@@ -1,5 +1,6 @@
 // node tests/pruebas.mjs   (datos inventados; no usa información personal)
 import assert from 'node:assert/strict';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import * as c from '../js/calculos.js';
 import { analizarLargos, codificar, decodificar, simplificar } from '../js/procesar.js';
 import { leerLista, leerPulso, leerResumen } from '../sync/textos.mjs';
@@ -10,6 +11,8 @@ import { nombreBonito, enIngles } from '../js/deportes.js';
 import { recuperacion, descanso, esfuerzo, regularidad, metaSueno, cargaReciente } from '../js/estado.js';
 import { periodos } from '../js/sueno.js';
 import { leerReposo } from '../sync/textos.mjs';
+
+import { calificar, objetivosDe, sobreTope, molestiaSemana } from '../js/nota.js';
 
 const casos = [];
 const prueba = (n, fn) => casos.push([n, fn]);
@@ -233,5 +236,48 @@ prueba('carga: sin historial o con entrenos sin carga no opina', () => {
 });
 
 let mal = 0;
+const serieFc = (fcs) => ({ m: fcs.map((_, i) => i * 60), fc: fcs });
+prueba('nota: objetivos escritos en el plan', () => {
+  assert.deepEqual(objetivosDe('Pulso máximo 152; camina hasta bajar de 145.'), { tope: 152, volver: 145, rpe: null });
+  assert.equal(objetivosDe('zona 1–2 (pulso 125 a 145)').tope, 145);
+  assert.deepEqual(objetivosDe('Técnica RPE 3-4: fácil').rpe, [3, 4]);
+});
+prueba('nota: tiempo sobre el tope', () => {
+  assert.deepEqual(sobreTope(serieFc([150, 150, 160, 150, 150]), 152), { sobre: 60, parte: 0.25, primero: 120 });
+  assert.equal(sobreTope(null, 152), null);
+});
+prueba('nota: carrera en plan 100; pasada de pulso baja y lo explica', () => {
+  const p = { min: 30, desc: 'Pulso máximo 152; camina hasta bajar de 145.' };
+  const a = act('2026-12-27T06:00');
+  assert.equal(calificar(p, a, serieFc(Array(31).fill(140))).puntos, 100);
+  const mal = calificar(p, a, serieFc(Array(31).fill(160)));
+  assert.equal(mal.puntos, 40);
+  assert.match(mal.consejos[0], /30 min above 152/);
+});
+prueba('nota: piscina sin esfuerzo no tiene número', () => {
+  const p = { min: 45, desc: 'RPE 4' }; const a = act('2026-12-23T07:00', { deporte: 'piscina', duracion: 2400, total: 2450 });
+  assert.equal(calificar(p, a).puntos, null);
+  assert.equal(calificar(p, { ...a, esfuerzo: 6 }).puntos, 70);
+  assert.equal(calificar(null, a), null);
+});
+prueba('plan: empareja por nombre y no califica contra otra sesión', () => {
+  const plan = [{ dia: '2026-12-19', nombre: 'Natación aeróbica', deporte: 'piscina', min: 45 }, { dia: '2026-12-26', nombre: 'Natación recuperación', deporte: 'piscina', min: 45 }];
+  const [f] = cumplimiento(plan, [act('2026-12-19T07:00', { deporte: 'piscina', nombre: 'Natación recuperación' })], dia('2026-12-27'));
+  assert.equal(f.estado, 'hecho'); assert.equal(f.distinto, true);
+});
+prueba('plan: lo que sale de la ventana de 14 días se conserva', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'suna-'));
+  fs.writeFileSync(path.join(d, 'plan.json'), JSON.stringify({ leido: '20261201', dias: [{ dia: '2026-12-01', nombre: 'Viejo' }, { dia: '2026-12-20', nombre: 'Borrado en Coros' }] }));
+  process.env.DATOS = d;
+  const { traerPlan } = await import('../sync/coros.mjs');
+  await traerPlan({ usar: async () => '' }, Date.parse('2026-12-27T12:00:00Z') / 1000, false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'plan.json'), 'utf8')).dias.map((x) => x.nombre), ['Viejo']);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+prueba('molestia: 0 cuenta y sin registro es null', () => {
+  assert.equal(molestiaSemana([act('2026-12-22T06:00', { molestia: 0 })], dia('2026-12-23')), 0);
+  assert.equal(molestiaSemana([act('2026-12-22T06:00')], dia('2026-12-23')), null);
+});
+
 for (const [n, fn] of casos) { try { await fn(); console.log('ok   ', n); } catch (e) { mal++; console.log('FALLA', n, '\n', e.message); } }
 console.log(`${casos.length - mal}/${casos.length}`); process.exitCode = mal ? 1 : 0;

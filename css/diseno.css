@@ -286,3 +286,11 @@ a.marca.si { min-height: 44px; padding-inline: 14px; }
 
 /* ───────── Foco de teclado: el anillo oscuro sobrevive a las sombras de arriba ───────── */
 :is(.tarjeta, .seg button, .fichas button, .pest a, .menu a, button.bloque, .btn, .punto, #estado, #nuevo, input[type=search]):focus-visible { outline-offset: 2px; box-shadow: 0 0 0 2px var(--tinta); }
+
+/* Nota del entrenamiento y molestia */
+.nota-entreno .puntos { font-size: 3rem; font-weight: 700; line-height: 1; }
+.nota-entreno .puntos small { font-size: 1rem; font-weight: 400; opacity: .6; }
+.nota-entreno ul { margin: .6rem 0; padding-left: 1.1rem; }
+.molestia .once { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; }
+.molestia .once button { min-height: 44px; border: 1px solid currentColor; border-radius: .6rem; background: none; color: inherit; font: inherit; }
+.molestia .once button[aria-pressed="true"] { background: CanvasText; color: Canvas; }
