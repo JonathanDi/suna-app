@@ -301,3 +301,12 @@ a.marca.si { min-height: 44px; padding-inline: 14px; }
 .senales { list-style: none; margin: 0; padding: 0; }
 .senales li { display: flex; flex-direction: column; padding: 10px 0; border-top: 1px solid var(--raya); }
 .senales span { color: var(--tinta2); font-size: .875rem; }
+.molestia .once button[aria-pressed="true"], .tipos button[aria-pressed="true"] { background: var(--sel); color: var(--sel-t); }
+.cuerpo { display: block; width: 210px; margin: 0 auto; }
+.cuerpo .silueta { fill: none; stroke: var(--raya); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+.cuerpo .silueta circle { fill: var(--raya); stroke: none; }
+.cuerpo .zona { fill: var(--sup); stroke: var(--tinta2); stroke-width: 1.5; cursor: pointer; }
+.cuerpo .zona[aria-pressed="true"] { fill: #d9482b; stroke: #d9482b; }
+.cuerpo text { fill: var(--tinta2); font-size: 16px; }
+.tipos { display: flex; gap: .4rem; justify-content: center; }
+.tipos button { min-height: 44px; padding: 0 16px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: inherit; }

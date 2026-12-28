@@ -65,10 +65,17 @@ export function calificar(p, a, serie) {
   return { puntos, partes, consejos: consejos.slice(0, 3), falta };
 }
 
-/** Peor molestia anotada en la semana (lunes a domingo) de `dia`. 0 es un dato; sin registros, null. */
+// El dolor de cuello, hombro o espalda se anota, pero no frena la carrera ni la bici
+const deArriba = (z = '') => /^(cuello|hombro|espalda)/.test(z);
+
+/** Peor molestia de la semana (lunes a domingo) de `dia`, al terminar o a la mañana siguiente. 0 es un dato; sin registros, null. */
 export function molestiaSemana(acts, dia = hoyDia()) {
   const l = lunesDe(dia);
-  const v = acts.filter((a) => a.molestia != null && diaDe(a) >= l && diaDe(a) < l + 7).map((a) => a.molestia);
+  const v = acts.filter((a) => !deArriba(a.zona) && diaDe(a) >= l && diaDe(a) < l + 7).flatMap((a) => [a.molestia, a.manana]).filter((x) => x != null);
   return v.length ? Math.max(...v) : null;
+}
+/** Sesión de ayer por la que toca preguntar cómo amaneció: carrera, bici o cualquiera en la que dolió. */
+export function porAmanecer(acts, hoy = hoyDia()) {
+  return acts.find((a) => diaDe(a) === hoy - 1 && a.manana == null && (['correr', 'bici'].includes(deporte(a.deporte).grupo) || a.molestia > 0)) || null;
 }
 export const consejoMolestia = (peor) => (peor > 3 ? 'Over 3/10: stop and do not add running time.' : peor === 3 ? 'At 3/10: repeat this week’s duration instead of moving up.' : '2/10 or less: fine to move up as planned.');

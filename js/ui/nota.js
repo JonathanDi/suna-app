@@ -1,7 +1,8 @@
 import * as D from '../datos.js';
 import { diaDe, hoyDia } from '../calculos.js';
 import { cumplimiento } from '../plan.js';
-import { calificar, molestiaSemana, consejoMolestia } from '../nota.js';
+import { calificar, molestiaSemana, consejoMolestia, porAmanecer } from '../nota.js';
+import { mapaCuerpo, ZONAS, TIPOS } from './cuerpo.js';
 import { deporte } from '../deportes.js';
 import { esc } from './base.js';
 
@@ -24,17 +25,40 @@ export function panelNota(a, acts, serie) {
     <p class="tenue">Planned: ${esc(p.nombre)}.${n.puntos == null ? '' : ' Duration counts 40% and intensity 60%, a rule of thumb.'}</p></section>`;
 }
 
-const conImpacto = (a) => ['correr', 'bici'].includes(deporte(a.deporte).grupo);
+const escala = (attr, valor) => `<div class="once">${Array.from({ length: 11 }, (_, v) => `<button type="button" data-${attr}="${v}" aria-pressed="${valor === v}">${v}</button>`).join('')}</div>`;
+
 export function panelMolestia(a, acts) {
-  if (!conImpacto(a) || (a.molestia == null && hoyDia() - diaDe(a) > 7)) return '';
+  if (a.molestia == null && hoyDia() - diaDe(a) > 7) return '';
   const peor = molestiaSemana(acts, diaDe(a));
   return `<section class="bloque molestia"><h2>Any pain?</h2><p class="tenue">0 is none, 10 is the worst.</p>
-    <div class="once">${Array.from({ length: 11 }, (_, v) => `<button type="button" data-mol="${v}" aria-pressed="${a.molestia === v}">${v}</button>`).join('')}</div>
+    ${escala('mol', a.molestia)}
+    ${a.molestia > 0 ? `<h3>Where?</h3>${mapaCuerpo(a.zona)}<p class="tenue">${a.zona ? ZONAS[a.zona]?.[0] : 'Tap the spot.'}</p>
+      <div class="tipos">${Object.entries(TIPOS).map(([k, t]) => `<button type="button" data-tipo="${k}" aria-pressed="${a.tipo === k}">${t}</button>`).join('')}</div>` : ''}
+    ${a.manana == null ? '' : `<p>Next morning: <b>${a.manana}/10</b></p>`}
     ${peor == null ? '' : `<p>Worst that week: <b>${peor}/10</b>. ${consejoMolestia(peor)}</p>`}</section>`;
 }
 export function alTocarMolestia(cont, a) {
-  cont.querySelector('.molestia')?.addEventListener('click', (e) => { const v = e.target.dataset.mol; if (v != null) D.editar(a.id, { molestia: Number(v) }); });
+  const caja = cont.querySelector('.molestia'); if (!caja) return;
+  const tocar = (e) => {
+    const { mol, zona, tipo } = e.target.dataset;
+    if (mol != null) D.editar(a.id, { molestia: Number(mol) });
+    else if (zona) D.editar(a.id, { zona });
+    else if (tipo) D.editar(a.id, { tipo });
+  };
+  caja.addEventListener('click', tocar);
+  caja.addEventListener('keydown', (e) => { if (e.target.dataset.zona && ['Enter', ' '].includes(e.key)) { e.preventDefault(); tocar(e); } });
 }
+
+/** Pregunta de la mañana siguiente, para la pantalla de hoy. */
+export function panelManana(acts) {
+  const a = porAmanecer(acts);
+  return a ? `<section class="bloque molestia manana" data-id="${a.id}"><h2>How is it this morning?</h2><p class="tenue">Any pain after yesterday’s ${esc(a.nombre)}? 0 is none.</p>${escala('man', null)}</section>` : '';
+}
+export function alTocarManana(cont) {
+  const caja = cont.querySelector('.manana');
+  caja?.addEventListener('click', (e) => { const v = e.target.dataset.man; if (v != null) D.editar(caja.dataset.id, { manana: Number(v) }); });
+}
+
 export function lineaMolestia(acts) {
   const peor = molestiaSemana(acts);
   return peor == null ? '' : `<p class="tenue">Pain this week: ${peor}/10. ${consejoMolestia(peor)}</p>`;

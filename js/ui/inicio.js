@@ -3,6 +3,7 @@ import * as D from '../datos.js';
 import { avanceObjetivo, METRICAS, logros, tiempoRitmo, diaDe, hoyDia, lunesDe, sumar } from '../calculos.js';
 import { cumplimiento } from '../plan.js';
 import { calificar } from '../nota.js';
+import { panelManana, alTocarManana } from './nota.js';
 import { deporte, GRUPOS } from '../deportes.js';
 import { decodificar } from '../procesar.js';
 import { esc, icono, iconoDep, dist, dur, ritmo, cuando, n, valorMetrica, distancia } from './base.js';
@@ -46,13 +47,14 @@ export function inicio(cont) {
     cont.innerHTML = `<section class="vacio"><h1>Your log is empty</h1><p>Connect your private repository and your Coros account to bring in your workouts.</p><a class="btn" href="#/ajustes">Connect</a></section>`; return;
   }
   const u = acts[0]; const l = lunesDe(hoyDia()); const sem = acts.filter((a) => diaDe(a) >= l);
-  cont.innerHTML = `<h1 class="oculto">Today</h1><div class="dos"><div class="lado">${panelEstado()}${panelPlan(acts)}
+  cont.innerHTML = `<h1 class="oculto">Today</h1><div class="dos"><div class="lado">${panelEstado()}${panelManana(acts)}${panelPlan(acts)}
     <a class="bloque linea-semana" href="#/analitica"><span><b>This week</b> ${sem.length} ${sem.length === 1 ? 'activity' : 'activities'} · ${dur(sumar(sem, 'tiempo'), true)}</span>${icono('adelante')}</a></div>
     <div class="ultimo"><div class="cab"><h2>Last workout</h2><a href="#/actividades">All workouts</a></div><div data-nota></div>${tarjeta(u, acts)}</div></div>`;
   if (disponible()) cont.querySelector('.lado').insertAdjacentHTML('afterbegin', `<a class="tu-anio" href="#/anual"><b>Your ${new Date().getFullYear()}</b><span>Your year in review, ready to share</span>${icono('adelante')}</a>`);
   // Los indicadores van por encima de todo, también del aviso del resumen anual
   const est = cont.querySelector('.estado'); if (est) cont.querySelector('.lado').prepend(est);
   alTocarEstado(cont);
+  alTocarManana(cont);
   cargarFotos(cont);
   const p = cumplimiento(D.planeado(), acts).find((x) => x.actividad === u.id);
   if (p) D.serie(u).catch(() => null).then((s) => {

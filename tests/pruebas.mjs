@@ -12,7 +12,7 @@ import { recuperacion, descanso, esfuerzo, regularidad, metaSueno, cargaReciente
 import { periodos } from '../js/sueno.js';
 import { leerReposo } from '../sync/textos.mjs';
 
-import { calificar, objetivosDe, sobreTope, molestiaSemana } from '../js/nota.js';
+import { calificar, objetivosDe, sobreTope, molestiaSemana, porAmanecer } from '../js/nota.js';
 
 const casos = [];
 const prueba = (n, fn) => casos.push([n, fn]);
@@ -273,6 +273,14 @@ prueba('plan: lo que sale de la ventana de 14 días se conserva', async () => {
   await traerPlan({ usar: async () => '' }, Date.parse('2026-12-27T12:00:00Z') / 1000, false);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'plan.json'), 'utf8')).dias.map((x) => x.nombre), ['Viejo']);
   fs.rmSync(d, { recursive: true, force: true });
+});
+prueba('molestia: cuenta la mañana siguiente y el hombro no frena la carrera', () => {
+  const d = dia('2026-12-23');
+  assert.equal(molestiaSemana([act('2026-12-22T06:00', { molestia: 1, manana: 4 })], d), 4);
+  assert.equal(molestiaSemana([act('2026-12-22T06:00', { molestia: 6, zona: 'hombroI' })], d), null);
+  assert.equal(porAmanecer([act('2026-12-22T06:00')], d).id, '2026-12-22T06:00');
+  assert.equal(porAmanecer([act('2026-12-22T06:00', { manana: 0 })], d), null);
+  assert.equal(porAmanecer([act('2026-12-22T06:00', { deporte: 'piscina' })], d), null);
 });
 prueba('base: sin historial no opina; más tiempo y suave sí; mucha caída no', () => {
   const hoy = dia('2026-12-27'); const lim = [140, 155, 165, 174];
