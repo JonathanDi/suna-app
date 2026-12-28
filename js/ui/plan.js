@@ -3,6 +3,7 @@ import { hoyDia, lunesDe } from '../calculos.js';
 import { cumplimiento, semanaPlan } from '../plan.js';
 import { esc, iconoDep, icono, fDia } from './base.js';
 import { lineaMolestia } from './nota.js';
+import { ponerPropuesta } from './entrenador.js';
 
 const ESTADOS = { hecho: 'Done', hoy: 'Today', proximo: '', sin: 'No record' };
 const DIAS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -27,8 +28,9 @@ export function plan(cont) {
   const semanas = [...new Set(filas.map((p) => lunesDe(p.d)))];
   const titulo = (s) => (s === l ? 'This week' : s === l + 7 ? 'Next week' : s === l - 7 ? 'Last week' : `Week of ${fDia(s)}`);
   const fila = (p) => `<li class="${p.estado}"><details${p.d === hoy ? ' open' : ''}><summary>${iconoDep(p.deporte)}<span class="f-n"><b>${esc(p.nombre)}</b><small>${cuandoEs(p.d, hoy)}${p.min ? ` · ${p.min} min` : ''}</small></span><span class="marca${p.estado === 'hecho' ? ' si' : ''}">${ESTADOS[p.estado]}</span></summary>${desc(p)}${p.actividad ? `<a class="btn sec" href="#/actividad/${p.actividad}">See what you did ${icono('adelante')}</a>` : ''}</details></li>`;
-  cont.innerHTML = `${volver()}<div class="rejilla">${[...semanas.filter((s) => s >= l), ...semanas.filter((s) => s < l).reverse()].map((s) => {
+  cont.innerHTML = `${volver()}<div data-propuesta></div><div class="rejilla">${[...semanas.filter((s) => s >= l), ...semanas.filter((s) => s < l).reverse()].map((s) => {
     const x = semanaPlan(filas, s);
     return `<section class="bloque"><div class="cab"><h2>${titulo(s)}</h2><span class="tenue">${x.hechos} of ${x.total}</span></div><ul class="agenda">${filas.filter((p) => lunesDe(p.d) === s).map(fila).join('')}</ul></section>`;
   }).join('')}</div><p class="tenue">“No record” means no activity of that sport arrived that day.</p>`;
+  ponerPropuesta(cont.querySelector('[data-propuesta]'));
 }

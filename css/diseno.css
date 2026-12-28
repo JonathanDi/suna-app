@@ -310,3 +310,9 @@ a.marca.si { min-height: 44px; padding-inline: 14px; }
 .cuerpo text { fill: var(--tinta2); font-size: 16px; }
 .tipos { display: flex; gap: .4rem; justify-content: center; }
 .tipos button { min-height: 44px; padding: 0 16px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: inherit; }
+
+/* Semáforo y propuesta */
+.semaforo h2 { display: flex; align-items: center; gap: 10px; }
+.semaforo h2 i { width: 16px; height: 16px; border-radius: 50%; flex: none; }
+.semaforo.verde h2 i { background: #2a9d6f; } .semaforo.amarillo h2 i { background: #e8a800; } .semaforo.rojo h2 i { background: #d9482b; }
+.propuesta article { padding: 8px 0; border-top: 1px solid var(--raya); }

@@ -14,6 +14,8 @@ import { leerReposo } from '../sync/textos.mjs';
 
 import { calificar, objetivosDe, sobreTope, molestiaSemana, porAmanecer } from '../js/nota.js';
 
+import { semaforo, propuesta } from '../js/entrenador.js';
+
 const casos = [];
 const prueba = (n, fn) => casos.push([n, fn]);
 const act = (iso, x = {}) => ({ id: iso, deporte: 'correr', tz: -300, inicio: Date.parse(`${iso}:00-05:00`) / 1000, duracion: 1800, distancia: 5000, ...x });
@@ -281,6 +283,25 @@ prueba('molestia: cuenta la mañana siguiente y el hombro no frena la carrera', 
   assert.equal(porAmanecer([act('2026-12-22T06:00')], d).id, '2026-12-22T06:00');
   assert.equal(porAmanecer([act('2026-12-22T06:00', { manana: 0 })], d), null);
   assert.equal(porAmanecer([act('2026-12-22T06:00', { deporte: 'piscina' })], d), null);
+});
+const bien = { recuperacion: 60, sueno: 90, carga: 0.1 };
+prueba('semáforo: verde, amarillo recorta en tierra, rojo por dolor', () => {
+  const p = { deporte: 'bici', min: 90 }; const hoy = dia('2026-12-27');
+  assert.equal(semaforo(p, [], bien, hoy).color, 'verde');
+  assert.match(semaforo(p, [], { ...bien, carga: 0.9 }, hoy).consejo, /70 min instead of 90/);
+  assert.equal(semaforo(p, [act('2026-12-26T06:00', { manana: 5 })], bien, hoy).color, 'rojo');
+  assert.equal(semaforo({ deporte: 'piscina', min: 45 }, [], { ...bien, sueno: 40 }, hoy).consejo, 'Do it easy.');
+});
+prueba('propuesta: sube solo con todo en orden; repite con pico de carga; baja con dolor', () => {
+  const hoy = dia('2026-12-27'); const lunes = dia('2026-12-28');
+  const acts = ['2026-12-20T07:00', '2026-12-26T07:00'].map((t) => act(t, { deporte: 'bici', duracion: 5400, molestia: 0, manana: 0 }));
+  const filas = [...acts.map((a, i) => ({ deporte: 'bici', min: 90, d: c.diaDe(a), estado: 'hecho', actividad: a.id })), { deporte: 'bici', min: 90, d: dia('2027-01-03'), estado: 'proximo' }];
+  const notas = new Map(acts.map((a) => [a.id, 95]));
+  const ver = (s, x = acts) => propuesta(filas, x, notas, s, lunes, hoy)[0];
+  assert.deepEqual([ver(bien).accion, ver(bien).min], ['subir', 100]);
+  assert.equal(ver(bien, acts.map((a) => ({ ...a, manana: null }))).accion, 'igual');
+  assert.equal(ver({ ...bien, carga: 0.9 }).accion, 'igual');
+  assert.deepEqual([ver(bien, acts.map((a) => ({ ...a, manana: 5 }))).accion, ver(bien, acts.map((a) => ({ ...a, manana: 5 }))).min], ['bajar', 70]);
 });
 prueba('base: sin historial no opina; más tiempo y suave sí; mucha caída no', () => {
   const hoy = dia('2026-12-27'); const lim = [140, 155, 165, 174];
