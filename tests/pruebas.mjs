@@ -274,6 +274,14 @@ prueba('plan: lo que sale de la ventana de 14 días se conserva', async () => {
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'plan.json'), 'utf8')).dias.map((x) => x.nombre), ['Viejo']);
   fs.rmSync(d, { recursive: true, force: true });
 });
+prueba('base: sin historial no opina; más tiempo y suave sí; mucha caída no', () => {
+  const hoy = dia('2026-12-27'); const lim = [140, 155, 165, 174];
+  const de = (atras, seg) => ({ ...act('2026-12-27T06:00'), id: `x${atras}`, inicio: act('2026-12-27T06:00').inicio - atras * 86400, duracion: seg, an: { hz: [0, 0, 0, 0, 0, 0, 0, 0, seg] } });
+  const ahora = [de(1, 3600), de(8, 3600), de(15, 3600)];
+  assert.equal(an.base(ahora, lim, hoy).veredicto, 'faltan');
+  assert.equal(an.base([...ahora, de(30, 3000), de(50, 3000)], lim, hoy).veredicto, 'si');
+  assert.equal(an.base([...ahora, de(30, 9000), de(50, 9000)], lim, hoy).veredicto, 'no');
+});
 prueba('molestia: 0 cuenta y sin registro es null', () => {
   assert.equal(molestiaSemana([act('2026-12-22T06:00', { molestia: 0 })], dia('2026-12-23')), 0);
   assert.equal(molestiaSemana([act('2026-12-22T06:00')], dia('2026-12-23')), null);

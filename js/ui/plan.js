@@ -17,7 +17,7 @@ export function panelPlan(acts) {
   if (!ver.length) return '';
   const s = semanaPlan(filas);
   return `<section class="bloque plan-hoy"><div class="cab"><h2>${deHoy.length ? 'Today’s workout' : 'Up next'}</h2><a href="#/plan">View plan</a></div>
-    ${ver.map((p) => `<article class="g-${p.deporte}"><header>${iconoDep(p.deporte)}<div><h3>${esc(p.nombre)}</h3><p>${[deHoy.length ? '' : cuandoEs(p.d, hoy), p.min ? `${p.min} min` : '', p.km ? `${p.km} km` : ''].filter(Boolean).join(' · ')}</p></div>${p.estado === 'hecho' ? `<a class="marca si" href="#/actividad/${p.actividad}">Done</a>` : ''}</header>${desc(p)}</article>`).join('')}
+    ${ver.map((p) => `<article class="g-${p.deporte}"><header>${iconoDep(p.deporte)}<div><h3>${esc(p.nombre)}</h3><p>${[deHoy.length ? '' : cuandoEs(p.d, hoy), p.min ? `${p.min} min` : '', p.km ? `${p.km} km` : ''].filter(Boolean).join(' · ')}</p></div>${p.estado === 'hecho' ? `<a class="marca si" href="#/actividad/${p.actividad}">Done</a>` : ''}</header>${p.desc && p.estado !== 'hecho' ? `<details><summary>What to do</summary>${desc(p)}</details>` : ''}</article>`).join('')}
     ${s.total ? `<p class="tenue">This week: ${s.hechos} of ${s.total} planned done.</p>` : ''}${lineaMolestia(acts)}</section>`;
 }
 

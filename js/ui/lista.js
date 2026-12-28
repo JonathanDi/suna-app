@@ -1,17 +1,29 @@
 import * as D from '../datos.js';
+import { tarjeta, cargarFotos } from './inicio.js';
 import { diaDe, delGrupo, sumar, mesDe, hoyDia, lunesDe, diaDesdeISO, racha, tiempoRitmo } from '../calculos.js';
 import { GRUPOS, deporte } from '../deportes.js';
 import { esc, icono, iconoDep, dist, dur, ritmo, fDia, fMes, n, segmento, alSegmento, valorMetrica } from './base.js';
 
 const filtro = { g: 'todos', q: '' };
-const titulo = (v) => `<div class="titulo"><h1>History</h1><div class="seg vista">${[['actividades', 'List'], ['registro', 'Calendar']].map(([h, t]) => `<a href="#/${h}"${h === v ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div></div>`;
-export function lista(cont) {
-  cont.innerHTML = `${titulo('actividades')}<div class="filtros"><input type="search" placeholder="Search by name or note" aria-label="Search" value="${esc(filtro.q)}">${segmento('g', { todos: 'All', ...GRUPOS }, filtro.g)}</div><div class="res"></div>`;
+const titulo = (v) => `<div class="titulo"><h1>History</h1><div class="seg vista">${[['actividades', 'Cards'], ['lista', 'List'], ['registro', 'Calendar']].map(([h, t]) => `<a href="#/${h}"${h === v ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div></div>`;
+export const tarjetas = (cont) => historial(cont, 'actividades');
+export const lista = (cont) => historial(cont, 'lista');
+
+function historial(cont, vista) {
+  let limite = 12;
+  cont.innerHTML = `${titulo(vista)}<div class="filtros"><input type="search" placeholder="Search by name or note" aria-label="Search" value="${esc(filtro.q)}">${segmento('g', { todos: 'All', ...GRUPOS }, filtro.g)}</div><div class="res"></div>`;
   const res = cont.querySelector('.res');
   const pintar = () => {
     const llano = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); const q = llano(filtro.q.trim());
     const xs = delGrupo(D.actividades(), filtro.g).filter((a) => !q || llano(`${a.nombre} ${a.nota || ''} ${deporte(a.deporte).nombre}`).includes(q));
     const meses = Map.groupBy ? Map.groupBy(xs, (a) => mesDe(diaDe(a))) : xs.reduce((m, a) => { const k = mesDe(diaDe(a)); if (!m.has(k)) m.set(k, []); m.get(k).push(a); return m; }, new Map());
+    if (vista === 'actividades' && xs.length) {
+      const todas = D.actividades();
+      res.innerHTML = `<div class="muro">${xs.slice(0, limite).map((a) => tarjeta(a, todas)).join('')}${xs.length > limite ? '<button class="btn sec ancho" data-mas>Show more</button>' : ''}</div>`;
+      cargarFotos(res);
+      res.querySelector('[data-mas]')?.addEventListener('click', () => { const k = limite; limite += 12; pintar(); res.querySelectorAll('.tarjeta')[k]?.focus({ preventScroll: true }); });
+      return;
+    }
     res.innerHTML = xs.length ? [...meses].map(([m, ys]) => `<section class="mes"><h2>${fMes(diaDesdeISO(`${m}-01`))}<small>${ys.length} · ${dur(sumar(ys, 'tiempo'), true)}${filtro.g !== 'todos' && filtro.g !== 'otros' ? ` · ${valorMetrica(sumar(ys, 'distancia'), 'distancia', filtro.g)}` : ''}</small></h2><ul class="filas">${ys.map(fila).join('')}</ul></section>`).join('') : (D.actividades().length ? '<p class="vacio">Nothing matches that filter.</p>' : '<div class="vacio"><p>No workouts yet.</p><a class="btn" href="#/ajustes">Connect Coros</a></div>');
   };
   cont.querySelector('input').oninput = (e) => { filtro.q = e.target.value; pintar(); };

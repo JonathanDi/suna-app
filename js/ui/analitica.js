@@ -7,10 +7,13 @@ import { GRUPOS, deporte } from '../deportes.js';
 import { esc, nodo, dur, n, fDia, fDiaAnio, fMesCorto, segmento, distancia } from './base.js';
 import { barras, puntos, barrasH, leyenda, tabla } from './graficas.js';
 import { progreso } from './progreso.js';
+import { panelRacha } from './calendario.js';
+import { panelSemana, panelDistancia } from './semana.js';
+import { tiraObjetivo } from './inicio.js';
 import { vistaSueno, hallazgoSueno } from './sueno.js';
 import { nocheDe } from '../sueno.js';
 
-const PEST = { resumen: 'Insights', volumen: 'Volume & bests', carrera: 'Run', natacion: 'Swim', sueno: 'Sleep', bici: 'Ride', cruces: 'Compare', datos: 'Data quality' };
+const PEST = { general: 'Overview', resumen: 'Insights', volumen: 'Volume & bests', carrera: 'Run', natacion: 'Swim', sueno: 'Sleep', bici: 'Ride', cruces: 'Compare', datos: 'Data quality' };
 const mmss = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const pct = (x) => `${n(Math.round(x * 100))}%`; const s_ = (k, uno = 'session', varios = 'sessions') => `${n(k)} ${k === 1 ? uno : varios}`;
 const op = { plazo: '90', gz: 'todos', cg: 'nadar', cx: 'brz', cy: 'ritmo' };
@@ -26,14 +29,38 @@ const falta = (donde, q, t) => bloque(donde, { q, r: `<span class="tenue">${t}</
 const tit = (a) => `${a.nombre} · ${fDiaAnio(diaDe(a))}`;
 
 export function analitica(cont, arg) {
-  const p = PEST[arg] ? arg : 'resumen'; const acts = A.validas(D.actividades());
+  const p = PEST[arg] ? arg : 'general'; const acts = A.validas(D.actividades());
   cont.innerHTML = `<div class="titulo"><h1>Analytics</h1></div><div class="seg pest" role="navigation" aria-label="Topics">${Object.entries(PEST).map(([k, t]) => `<a href="#/analitica/${k}"${k === p ? ' aria-current="page"' : ''}>${t}</a>`).join("")}</div><div data-z></div>`;
   const pest = cont.querySelector('.pest'); requestAnimationFrame(() => { const a = pest.querySelector('[aria-current]'); pest.scrollLeft = a.offsetLeft - 16; });
   const z = cont.querySelector('[data-z]');
   if (!acts.length) { z.innerHTML = '<p class="vacio">Once you have workouts, you’ll see what they say here.</p>'; return; }
+  if (p === 'general') { general(z, acts); return; }
   if (p === 'volumen') { progreso(z); return; }
   if (p === 'sueno') { z.className = 'rejilla-ana'; vistaSueno(z, acts, bloque); return; }
   z.className = 'rejilla-ana'; ({ resumen, carrera, natacion, bici, cruces, datos })[p](z, acts);
+}
+
+// ───────── Vista general ─────────
+const VEREDICTO = { si: 'Yes, you’re building base.', mantiene: 'You’re holding your base, not adding to it yet.', no: 'Not right now.', faltan: 'Not enough data to say yet.' };
+
+function tarjetaBase(z, acts) {
+  const lim = D.ajuste('zonas'); const b = A.base(acts, lim);
+  const fila = (t, v) => `<li><span>${t}</span><b>${v}</b></li>`;
+  const v = b.volumen; const s = b.suave;
+  bloque(z, { q: 'Aerobic base', r: `<b>${VEREDICTO[b.veredicto]}</b>`, clase: 'ancho',
+    extra: `<ul class="senales">${fila('Aerobic time, last 4 weeks', v ? `${dur(v.ahora * 60, true)} (${v.cambio >= 0 ? '+' : '−'}${pct(Math.abs(v.cambio))} vs. the 4 before)` : 'no earlier weeks to compare')}
+      ${fila('Easy share, run and ride', s ? `${pct(s.parte)} under ${lim[1]} bpm (aim: about 80%)` : 'needs 3 sessions with heart rate')}
+      ${fila('Speed per heartbeat, running', b.ef ? { sube: 'improving', baja: 'getting worse', igual: 'no clear trend' }[b.ef.va] : `needs 8 runs, you have ${b.nEf}`)}</ul>`,
+    pie: 'Yes = at least 75% easy, plus 5% more time or better speed per heartbeat. Not right now = 15% less time, under 60% easy, or worse speed. These cut-offs are a rule of thumb.' });
+}
+
+function general(z, acts) {
+  z.className = 'rejilla-ana';
+  tarjetaBase(z, acts);
+  const obj = D.objetivos(); const todas = D.actividades();
+  const semana = nodo(`<section class="bloque">${panelSemana(todas)}</section>`); const km = nodo('<section class="bloque"></section>'); const racha = nodo('<section class="racha" aria-label="Streak and training days"></section>');
+  z.append(semana, km, racha, nodo(`<section class="bloque"><div class="cab"><h2>Goals</h2><a href="#/objetivos">${obj.length ? 'Edit' : 'Create one'}</a></div>${obj.map((o) => tiraObjetivo(o, todas)).join('')}</section>`));
+  panelDistancia(km, todas); panelRacha(racha, todas);
 }
 
 // ───────── Hallazgos ─────────

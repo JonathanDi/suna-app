@@ -294,3 +294,10 @@ a.marca.si { min-height: 44px; padding-inline: 14px; }
 .molestia .once { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; }
 .molestia .once button { min-height: 44px; border: 1px solid currentColor; border-radius: .6rem; background: none; color: inherit; font: inherit; }
 .molestia .once button[aria-pressed="true"] { background: CanvasText; color: Canvas; }
+
+/* Hoy y base aeróbica */
+.linea-semana { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.linea-semana .ic { width: 20px; height: 20px; flex: none; }
+.senales { list-style: none; margin: 0; padding: 0; }
+.senales li { display: flex; flex-direction: column; padding: 10px 0; border-top: 1px solid var(--raya); }
+.senales span { color: var(--tinta2); font-size: .875rem; }

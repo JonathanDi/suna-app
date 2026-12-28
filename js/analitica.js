@@ -48,6 +48,29 @@ export function topeLargo(acts, hoy = hoyDia()) {
   return { n: s.length, max: a.distancia, tope: a.distancia * 1.1, a };
 }
 
+/**
+ * ¿Se está construyendo base? Tres señales: tiempo aeróbico (28 días frente a los 28 anteriores), parte suave
+ * (solo carrera y bici: el pulso de muñeca en el agua no es fiable) y metros por latido (84 días).
+ * Los cortes son criterio propio. Sin volumen comparable o sin pulso no hay veredicto.
+ */
+export function base(acts, limites, hoy = hoyDia()) {
+  const s = validas(acts).filter((a) => a.deporte !== 'fuerza' && diaDe(a) <= hoy);
+  const tramo = (xs, a, b) => xs.filter((x) => diaDe(x) > hoy - b && diaDe(x) <= hoy - a);
+  const min = (xs) => Math.round(xs.reduce((t, a) => t + (a.duracion || 0), 0) / 60);
+  const antes = min(tramo(s, 28, 56)); const ahora = min(tramo(s, 0, 28));
+  const volumen = antes && s.some((a) => diaDe(a) <= hoy - 49) ? { ahora, antes, cambio: ahora / antes - 1 } : null;
+  const i = intensidad(tramo(s, 0, 28).filter((a) => ['correr', 'bici'].includes(deporte(a.deporte).grupo)), limites);
+  const suave = i.n >= 3 ? { parte: i.suave, n: i.n } : null;
+  const e = eficiencia(tramo(s, 0, 84));
+  const ef = e.n >= 8 && e.recta ? { n: e.n, va: e.recta.clara ? (e.recta.m > 0 ? 'sube' : 'baja') : 'igual' } : null;
+  let veredicto = 'faltan';
+  if (volumen && suave) {
+    if (volumen.cambio < -0.15 || suave.parte < 0.6 || ef?.va === 'baja') veredicto = 'no';
+    else veredicto = suave.parte >= 0.75 && (volumen.cambio >= 0.05 || ef?.va === 'sube') ? 'si' : 'mantiene';
+  }
+  return { veredicto, volumen, suave, ef, nEf: e.n };
+}
+
 // ───────── Carga ─────────
 /** Carga de los últimos 7 días frente al promedio semanal de las 4 semanas anteriores. */
 export function rampa(acts, hoy = hoyDia()) {

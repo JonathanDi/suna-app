@@ -115,7 +115,7 @@ label:has(input.oculto:focus-visible) { outline: 3px solid var(--amarillo); outl
 
 /* v2: decisiones del debate de UX */
 nav { grid-template-columns: repeat(4, 1fr); } nav button { display: none; }
-body:not([data-r=inicio], [data-r=actividades], [data-r=registro]) #nuevo { display: none; }
+body:not([data-r=inicio], [data-r=actividades], [data-r=lista], [data-r=registro]) #nuevo { display: none; }
 .seg.vista { margin: 0; padding: 0; background: var(--sup2); border-radius: 999px; gap: 0; flex: none; } .vista a { min-height: 44px; padding: 0 16px; display: flex; align-items: center; border-radius: 999px; font-size: .875rem; font-weight: 600; text-decoration: none; } .vista a[aria-current] { background: var(--tinta); color: var(--fondo); }
 .movil { color: var(--tinta2); } .mes h2::first-letter { text-transform: uppercase; } .mes h2 { display: block; } .mes h2 small { float: right; line-height: 1.6; }
 .punto .ic { width: 60%; height: 60%; } .punto.g-otros { color: #1c211f; } .leyenda .g-otros i { border-radius: 3px; }

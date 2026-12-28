@@ -2,15 +2,15 @@ import * as D from './datos.js';
 import { hoyDia } from './calculos.js';
 import { esc, aviso, icono } from './ui/base.js';
 import { inicio } from './ui/inicio.js';
-import { lista, registro, dia } from './ui/lista.js';
+import { tarjetas, lista, registro, dia } from './ui/lista.js';
 import { detalle, editarActividad } from './ui/detalle.js';
 import { anual } from './ui/anual.js';
 import { plan } from './ui/plan.js';
 import { analitica } from './ui/analitica.js';
 import { mas, objetivos, equipo, mapa, importar, ajustes, refrescarPasos } from './ui/mas.js';
 
-const RUTAS = { '': inicio, actividades: lista, registro, dia, actividad: detalle, analitica, progreso: (c) => analitica(c, 'volumen'), mas, objetivos, equipo, mapa, importar, ajustes, anual, plan };
-const PADRE = { actividades: 'historial', registro: 'historial', actividad: 'historial', dia: 'historial', objetivos: 'mas', equipo: 'mas', mapa: 'mas', anual: 'mas', plan: 'mas', importar: 'mas', ajustes: 'mas' };
+const RUTAS = { '': inicio, actividades: tarjetas, lista, registro, dia, actividad: detalle, analitica, progreso: (c) => analitica(c, 'volumen'), mas, objetivos, equipo, mapa, importar, ajustes, anual, plan };
+const PADRE = { actividades: 'historial', lista: 'historial', registro: 'historial', actividad: 'historial', dia: 'historial', objetivos: 'mas', equipo: 'mas', mapa: 'mas', anual: 'mas', plan: 'mas', importar: 'mas', ajustes: 'mas' };
 const vista = document.getElementById('vista'); let actual = null; let navegado = false; const alturas = new Map();
 
 // La app queda en memoria en el celular: si al volver ya es otro día, "hoy" hay que dibujarlo de nuevo
@@ -27,7 +27,7 @@ function pintar(conservar = false) {
   Promise.resolve(fn(cont, arg)).catch((e) => { console.error(e); cont.innerHTML = `<p class="vacio">Something went wrong opening this screen: ${esc(e.message)}</p>`; });
   document.querySelectorAll('nav a').forEach((a) => { const h = a.dataset.sec || a.getAttribute('href').slice(2); if (h === (PADRE[r] || r)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   document.body.dataset.r = r || 'inicio';
-  if (r === 'actividades' || r === 'registro') document.querySelector('[data-sec=historial]').href = `#/${r}`;   // Historial recuerda la última vista
+  if (['actividades', 'lista', 'registro'].includes(r)) document.querySelector('[data-sec=historial]').href = `#/${r}`;   // Historial recuerda la última vista
   const h1 = cont.querySelector('h1'); document.title = r && h1 ? `${h1.textContent} · Suna` : 'Suna';
   if (!conservar && navegado) vista.focus({ preventScroll: true });   // el lector de pantalla y el teclado siguen a la pantalla nueva
   scrollTo(0, y);
